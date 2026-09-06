@@ -7,6 +7,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireRole } from '@/lib/auth/activeMembership';
 import { generateTempPassword } from '@/lib/generate-password';
 import { validateManualPassword } from '@/lib/password-policy';
+import { isSyntheticEmail } from '@/lib/synthetic-email';
+import { getAppOrigin } from '@/lib/url';
 
 const BASE_PATH = '/dashboard/admin/users';
 
@@ -166,6 +168,55 @@ export async function resetPasswordAction(
   }
 
   return passwordMode === 'manual' ? { status: 'success', passwordMode: 'manual' } : { status: 'success', passwordMode: 'auto', password };
+}
+
+export type SendResetEmailState =
+  | { status: 'idle' }
+  | { status: 'error'; message: string }
+  | { status: 'success'; email: string };
+
+// Alternativa a resetPasswordAction que NO revela ninguna contraseña al
+// admin: manda el correo nativo de recuperación de Supabase Auth (mismo
+// mecanismo que "olvidé mi contraseña" en cualquier app con Supabase, sin
+// servicio de correo externo) a la dirección YA registrada de la persona.
+// Ambas opciones coexisten a propósito -- ver ResetPasswordButton /
+// SendResetEmailButton en la tabla de usuarios.
+export async function sendPasswordResetEmailAction(
+  _prevState: SendResetEmailState,
+  formData: FormData
+): Promise<SendResetEmailState> {
+  const { supabase } = await requireAdmin();
+
+  const userId = formData.get('user_id') as string;
+  if (!userId) {
+    return { status: 'error', message: 'Falta el usuario.' };
+  }
+
+  const { data: person } = await supabase.from('people').select('email').eq('id', userId).maybeSingle();
+  if (!person) {
+    return { status: 'error', message: 'Usuario no encontrado.' };
+  }
+
+  // hockeyone-app.local es el dominio sintético de la carga masiva (no es
+  // una casilla real) -- mandarle un correo ahí no le llega a nadie.
+  if (isSyntheticEmail(person.email)) {
+    return {
+      status: 'error',
+      message:
+        'Esta persona no tiene un correo real registrado todavía (tiene un correo interno de la carga masiva). Actualiza su correo real primero, o usa "Resetear contraseña" mientras tanto.',
+    };
+  }
+
+  const origin = await getAppOrigin();
+  const { error } = await supabase.auth.resetPasswordForEmail(person.email, {
+    redirectTo: `${origin}/cambiar-clave?via=email`,
+  });
+
+  if (error) {
+    return { status: 'error', message: friendlyAuthError(error.message) };
+  }
+
+  return { status: 'success', email: person.email };
 }
 
 export async function updateUser(formData: FormData) {

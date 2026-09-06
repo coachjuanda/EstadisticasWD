@@ -42,6 +42,7 @@ yarn-error.log*
 /Documentos WD/
 scripts/import-deportistas.mjs
 scripts/import-fixups.mjs
+scripts/bulk-reset-passwords.mjs
 
 # vercel
 .vercel

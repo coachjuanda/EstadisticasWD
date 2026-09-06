@@ -57,6 +57,31 @@ export async function getActiveMembership(supabase: SupabaseClient<any>): Promis
   };
 }
 
+// Puerta de "debes cambiar tu contraseña": se llama al inicio de cada punto
+// de entrada post-login (dashboard/layout.tsx y select-role/page.tsx) -- así
+// nadie con el flag activo llega a ver nada más, sin importar por cuál de
+// las dos rutas haya entrado. No usa getActiveMembership porque
+// must_change_password es de la persona, no de la membership activa (y
+// select-role se llama ANTES de que haya una membership activa resuelta si
+// la persona nunca ha entrado).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function requirePasswordChange(supabase: SupabaseClient<any>): Promise<void> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const { data } = await supabase
+    .from('people')
+    .select('must_change_password')
+    .eq('id', user.id)
+    .maybeSingle<{ must_change_password: boolean }>();
+
+  if (data?.must_change_password) {
+    redirect('/cambiar-clave');
+  }
+}
+
 export type MembershipOption = { id: string; role: UserRole; club_id: string };
 
 // Todos los roles de la persona autenticada. OJO: el filtro por person_id

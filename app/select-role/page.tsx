@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { getMemberships, type UserRole } from '@/lib/auth/activeMembership';
+import { getMemberships, requirePasswordChange, type UserRole } from '@/lib/auth/activeMembership';
 import { selectRoleAction } from './actions';
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -26,6 +26,8 @@ export default async function SelectRolePage({
   if (!user) {
     redirect('/login');
   }
+
+  await requirePasswordChange(supabase);
 
   const memberships = await getMemberships(supabase);
 

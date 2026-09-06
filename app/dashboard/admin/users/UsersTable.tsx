@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { updateUser, assignCoachTeams } from './actions';
 import { ResetPasswordButton } from './ResetPasswordButton';
+import { SendResetEmailButton } from './SendResetEmailButton';
 import { DeleteUserButton } from './DeleteUserButton';
 import { AddRoleButton } from './AddRoleButton';
 import { RoleBadges } from './RoleBadges';
@@ -263,6 +264,7 @@ export function UsersTable({
                     )}
                     <AddRoleButton personId={p.id} existingRoles={p.roles} />
                     <ResetPasswordButton userId={p.id} />
+                    <SendResetEmailButton userId={p.id} email={p.email} />
                     <DeleteUserButton userId={p.id} userName={p.full_name} />
                   </div>
                 </td>
