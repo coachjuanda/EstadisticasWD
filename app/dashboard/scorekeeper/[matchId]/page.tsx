@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { startMatch } from './actions';
 import { LiveMatchClient, type PlayerData, type StatDef } from './LiveMatchClient';
+import { ReopenMatchButton } from './ReopenMatchButton';
 
 export default async function ScorekeeperMatchPage({
   params,
@@ -95,12 +96,21 @@ export default async function ScorekeeperMatchPage({
           {match.teams?.name ?? '—'} {homeScore} - {awayScore} {match.away_team_name}
         </h1>
         <p className="mt-2 text-sm text-neutral-500">Partido finalizado.</p>
+
+        {error && (
+          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+
         <Link
           href="/dashboard/scorekeeper"
           className="mt-4 inline-block rounded-lg bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:bg-brand-blue-hover"
         >
           Volver a mis partidos
         </Link>
+
+        <ReopenMatchButton matchId={matchId} />
       </div>
     );
   }

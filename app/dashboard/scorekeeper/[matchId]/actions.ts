@@ -44,3 +44,26 @@ export async function startMatch(formData: FormData) {
 
   redirect(`/dashboard/scorekeeper/${matchId}`);
 }
+
+// Reabrir: solo el scorekeeper que cerró ESE partido (requireOwnMatch ya
+// filtra por scorekeeper_id = él mismo, igual que el resto de acciones acá).
+// Vuelve a "en_vivo" para que recupere edición normal -- la policy de
+// match_player_stats ya exige ese estado, así que no hace falta tocar nada
+// más para que la edición funcione de nuevo. La confirmación explícita vive
+// en el cliente (ReopenMatchButton), esto es la validación de servidor.
+export async function reopenMatch(formData: FormData) {
+  const matchId = formData.get('match_id') as string;
+  const { supabase, match } = await requireOwnMatch(matchId);
+
+  if (match.status !== 'finalizado') {
+    redirect(`/dashboard/scorekeeper/${matchId}`);
+  }
+
+  const { error } = await supabase.from('matches').update({ status: 'en_vivo' }).eq('id', matchId);
+
+  if (error) {
+    redirect(`/dashboard/scorekeeper/${matchId}?error=${encodeURIComponent(error.message)}`);
+  }
+
+  redirect(`/dashboard/scorekeeper/${matchId}`);
+}

@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getPeopleByRole } from '@/lib/auth/activeMembership';
 import { createRoster, deleteRoster, removeRosterPlayer } from './actions';
 import { AddRosterPlayersForm } from './AddRosterPlayersForm';
+import { EditJerseyNumber } from './EditJerseyNumber';
 
 type TeamOption = { id: string; name: string; divisions: { name: string } | null };
 type TournamentOption = { id: string; name: string };
@@ -114,7 +115,9 @@ export default async function RostersPage({
             <tbody>
               {playerList.map((p) => (
                 <tr key={p.id} className="border-b border-neutral-100">
-                  <td className="px-3 py-2">{p.jersey_number ?? '—'}</td>
+                  <td className="px-3 py-2">
+                    <EditJerseyNumber id={p.id} rosterId={rosterId} jerseyNumber={p.jersey_number} />
+                  </td>
                   <td className="px-3 py-2">{p.athlete_profiles?.full_name ?? '—'}</td>
                   <td className="px-3 py-2">
                     {p.athlete_profiles?.position ? (

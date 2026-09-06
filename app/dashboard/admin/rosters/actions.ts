@@ -98,6 +98,30 @@ export async function addRosterPlayers(formData: FormData) {
   redirect(`${BASE_PATH}?roster=${roster_id}`);
 }
 
+export async function updateRosterPlayerJersey(formData: FormData) {
+  const id = formData.get('id') as string;
+  const roster_id = formData.get('roster_id') as string;
+  const raw = (formData.get('jersey_number') as string)?.trim();
+
+  const jersey_number = raw ? Number(raw) : null;
+
+  if (raw && (!Number.isInteger(jersey_number) || jersey_number! < 0)) {
+    redirect(`${BASE_PATH}?roster=${roster_id}&error=${encodeURIComponent('Número de camiseta inválido.')}`);
+  }
+
+  const supabase = await createClient();
+  // Solo afecta esta fila de roster_players (esta nómina de este torneo) --
+  // no toca otras nóminas del mismo deportista en otros equipos/torneos.
+  const { error } = await supabase.from('roster_players').update({ jersey_number }).eq('id', id);
+
+  if (error) {
+    redirect(`${BASE_PATH}?roster=${roster_id}&error=${encodeURIComponent(friendlyError(error))}`);
+  }
+
+  revalidatePath(BASE_PATH);
+  redirect(`${BASE_PATH}?roster=${roster_id}`);
+}
+
 export async function removeRosterPlayer(formData: FormData) {
   const id = formData.get('id') as string;
   const roster_id = formData.get('roster_id') as string;
