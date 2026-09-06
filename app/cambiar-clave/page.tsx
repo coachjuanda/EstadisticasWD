@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
@@ -8,6 +8,38 @@ import { validateManualPassword, MIN_PASSWORD_LENGTH } from '@/lib/password-poli
 import { clearMustChangePasswordAction } from './actions';
 
 type Status = 'checking' | 'ready' | 'invalid' | 'saving' | 'done';
+
+function CambiarClaveCard({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="flex min-h-full flex-1 items-center justify-center bg-white px-4">
+      <div className="w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-8 shadow-sm">
+        <div className="flex justify-center">
+          <Image src="/logo-hockeyone.png" alt="Hockey.One" width={168} height={101} priority />
+        </div>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+// useSearchParams() exige un límite de Suspense alrededor -- si no, Next
+// falla al pre-renderizar esta ruta en build (no en `next dev`, donde no se
+// hace static generation, por eso solo se ve al desplegar). El fallback
+// reutiliza el mismo layout de tarjeta con el mensaje "Verificando..." para
+// que no haya salto visual antes de que el cliente resuelva la sesión real.
+export default function CambiarClavePage() {
+  return (
+    <Suspense
+      fallback={
+        <CambiarClaveCard>
+          <p className="mt-6 text-center text-sm text-neutral-500">Verificando...</p>
+        </CambiarClaveCard>
+      }
+    >
+      <CambiarClaveForm />
+    </Suspense>
+  );
+}
 
 // Página compartida por dos caminos que terminan igual (sesión autenticada +
 // hay que fijar una contraseña nueva), pero que llegan distinto:
@@ -22,7 +54,7 @@ type Status = 'checking' | 'ready' | 'invalid' | 'saving' | 'done';
 //   'use client' entera: un chequeo de sesión en el servidor vería "sin
 //   sesión" en el primer render de ese segundo caso y redirigiría a /login
 //   por error.
-export default function CambiarClavePage() {
+function CambiarClaveForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const viaEmail = searchParams.get('via') === 'email';
@@ -97,88 +129,82 @@ export default function CambiarClavePage() {
   }
 
   return (
-    <main className="flex min-h-full flex-1 items-center justify-center bg-white px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-8 shadow-sm">
-        <div className="flex justify-center">
-          <Image src="/logo-hockeyone.png" alt="Hockey.One" width={168} height={101} priority />
-        </div>
+    <CambiarClaveCard>
+      {status === 'checking' && (
+        <p className="mt-6 text-center text-sm text-neutral-500">Verificando...</p>
+      )}
 
-        {status === 'checking' && (
-          <p className="mt-6 text-center text-sm text-neutral-500">Verificando...</p>
-        )}
+      {status === 'invalid' && (
+        <>
+          <p className="mt-6 text-center text-sm text-red-700">
+            Este enlace no es válido o ya expiró.
+          </p>
+          <a
+            href="/login"
+            className="mt-4 block rounded-lg bg-brand-blue px-3 py-2 text-center text-sm font-semibold text-white hover:bg-brand-blue-hover"
+          >
+            Ir a iniciar sesión
+          </a>
+        </>
+      )}
 
-        {status === 'invalid' && (
-          <>
-            <p className="mt-6 text-center text-sm text-red-700">
-              Este enlace no es válido o ya expiró.
+      {(status === 'ready' || status === 'saving' || status === 'done') && (
+        <>
+          <p className="mt-4 text-center text-sm text-neutral-500">
+            {viaEmail
+              ? 'Define tu nueva contraseña para continuar.'
+              : 'Por seguridad, debes cambiar tu contraseña antes de continuar.'}
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="password" className="text-sm font-medium text-neutral-700">
+                Nueva contraseña
+              </label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={MIN_PASSWORD_LENGTH}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-blue"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="confirm" className="text-sm font-medium text-neutral-700">
+                Confirmar contraseña
+              </label>
+              <input
+                id="confirm"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={MIN_PASSWORD_LENGTH}
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                className="rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-blue"
+              />
+            </div>
+
+            <p className="text-xs text-neutral-400">
+              Mínimo {MIN_PASSWORD_LENGTH} caracteres, con al menos una letra y un número.
             </p>
-            <a
-              href="/login"
-              className="mt-4 block rounded-lg bg-brand-blue px-3 py-2 text-center text-sm font-semibold text-white hover:bg-brand-blue-hover"
+
+            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+
+            <button
+              type="submit"
+              disabled={status === 'saving' || status === 'done'}
+              className="mt-2 rounded-lg bg-brand-blue px-3 py-2 text-sm font-semibold text-white transition hover:bg-brand-blue-hover disabled:opacity-60"
             >
-              Ir a iniciar sesión
-            </a>
-          </>
-        )}
-
-        {(status === 'ready' || status === 'saving' || status === 'done') && (
-          <>
-            <p className="mt-4 text-center text-sm text-neutral-500">
-              {viaEmail
-                ? 'Define tu nueva contraseña para continuar.'
-                : 'Por seguridad, debes cambiar tu contraseña antes de continuar.'}
-            </p>
-
-            <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="password" className="text-sm font-medium text-neutral-700">
-                  Nueva contraseña
-                </label>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={MIN_PASSWORD_LENGTH}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-blue"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label htmlFor="confirm" className="text-sm font-medium text-neutral-700">
-                  Confirmar contraseña
-                </label>
-                <input
-                  id="confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={MIN_PASSWORD_LENGTH}
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  className="rounded-lg border border-neutral-300 px-3 py-2 text-neutral-900 focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-blue"
-                />
-              </div>
-
-              <p className="text-xs text-neutral-400">
-                Mínimo {MIN_PASSWORD_LENGTH} caracteres, con al menos una letra y un número.
-              </p>
-
-              {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-
-              <button
-                type="submit"
-                disabled={status === 'saving' || status === 'done'}
-                className="mt-2 rounded-lg bg-brand-blue px-3 py-2 text-sm font-semibold text-white transition hover:bg-brand-blue-hover disabled:opacity-60"
-              >
-                {status === 'saving' || status === 'done' ? 'Guardando...' : 'Guardar contraseña'}
-              </button>
-            </form>
-          </>
-        )}
-      </div>
-    </main>
+              {status === 'saving' || status === 'done' ? 'Guardando...' : 'Guardar contraseña'}
+            </button>
+          </form>
+        </>
+      )}
+    </CambiarClaveCard>
   );
 }
