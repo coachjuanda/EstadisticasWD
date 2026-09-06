@@ -1,7 +1,12 @@
 import { createClient } from '@/lib/supabase/server';
 import { getPeopleByRole } from '@/lib/auth/activeMembership';
 import { groupMatchesByTournament, indexOfMostRecentGroup } from '@/lib/matches/groupByTournament';
-import { TournamentGroupAccordion } from '../../TournamentGroupAccordion';
+import { groupMatchesByDay, formatDayHeading } from '@/lib/matches/groupByDay';
+import { compareMatchesByUrgency } from '@/lib/matches/sortByUrgency';
+import { matchStatusBadgeClass, MATCH_STATUS_LABELS } from '@/lib/matches/status';
+import { resolveTournamentSelection, buildTournamentTabHref, isBaseMatchFilterActive } from '@/lib/matches/tournamentTabs';
+import { MatchStatusDateFilters } from '../../MatchStatusDateFilters';
+import { TournamentPills } from '../../TournamentPills';
 import { createMatch, updateMatch, deleteMatch } from './actions';
 import { TeamTournamentSelect } from './TeamTournamentSelect';
 import { ForceDeleteMatchButton } from './ForceDeleteMatchButton';
@@ -23,11 +28,7 @@ type MatchRow = {
   scorekeeper: { full_name: string } | null;
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  programado: 'Programado',
-  en_vivo: 'En vivo',
-  finalizado: 'Finalizado',
-};
+const BASE_PATH = '/dashboard/admin/matches';
 
 function toDatetimeLocalValue(iso: string) {
   return iso.slice(0, 16);
@@ -49,12 +50,13 @@ export default async function MatchesPage({
   const {
     error,
     edit,
-    tournament_id: tournamentFilter,
-    status: statusFilter,
+    tournament_id: tournamentParam,
+    status: statusParam,
     team_id: teamFilter,
     date_from: dateFromFilter,
     date_to: dateToFilter,
   } = await searchParams;
+  const statusFilter = statusParam ?? 'active';
   const supabase = await createClient();
 
   const [{ data: tournaments }, { data: allTeams }, { data: rosters }, scorekeepers] = await Promise.all([
@@ -75,27 +77,183 @@ export default async function MatchesPage({
     rostersByTournament[r.tournament_id].push({ id: r.team_id, name: r.teams.name });
   }
 
+  // El torneo (pestañas) se aplica después, en memoria -- igual que en
+  // scorekeeper/coach, para poder mostrar conteo por torneo sobre el mismo
+  // conjunto ya filtrado por estado/fecha/equipo.
   let matchesQuery = supabase
     .from('matches')
     .select(
       'id, scheduled_at, location, away_team_name, status, home_team_id, tournament_id, scorekeeper_id, teams(name), tournaments(name), scorekeeper:people!scorekeeper_id(full_name)'
-    )
-    .order('scheduled_at', { ascending: false });
+    );
 
-  if (tournamentFilter) matchesQuery = matchesQuery.eq('tournament_id', tournamentFilter);
-  if (statusFilter) matchesQuery = matchesQuery.eq('status', statusFilter);
+  if (statusFilter === 'active') {
+    matchesQuery = matchesQuery.in('status', ['programado', 'en_vivo']);
+  } else if (statusFilter) {
+    matchesQuery = matchesQuery.eq('status', statusFilter);
+  }
   if (teamFilter) matchesQuery = matchesQuery.eq('home_team_id', teamFilter);
   if (dateFromFilter) matchesQuery = matchesQuery.gte('scheduled_at', `${dateFromFilter}T00:00:00`);
   if (dateToFilter) matchesQuery = matchesQuery.lte('scheduled_at', `${dateToFilter}T23:59:59`);
 
-  const { data: matches } = await matchesQuery.returns<MatchRow[]>();
-  const matchList = matches ?? [];
+  const { data: matches } = await matchesQuery.order('scheduled_at', { ascending: true }).returns<MatchRow[]>();
+  const matchList = (matches ?? []).slice().sort(compareMatchesByUrgency);
   const tournamentGroups = groupMatchesByTournament(matchList);
   const defaultOpenIdx = indexOfMostRecentGroup(tournamentGroups);
-  // Si se está editando un partido de un torneo colapsado por default, ese
-  // grupo debe abrirse igual -- si no, el formulario de edición quedaría
-  // escondido detrás de un acordeón cerrado.
-  const editingTournamentId = edit ? tournamentGroups.find((g) => g.matches.some((m) => m.id === edit))?.tournamentId : undefined;
+  const { defaultTournamentId, selectedTournamentId, isAllSelected } = resolveTournamentSelection(
+    tournamentGroups,
+    defaultOpenIdx,
+    tournamentParam
+  );
+
+  // Si se está editando un partido de un torneo que no es el seleccionado
+  // (o se está en modo día por torneo), hay que forzar esa pestaña -- si no,
+  // el formulario de edición quedaría escondido detrás de una pestaña
+  // distinta.
+  const editingMatch = edit ? matchList.find((m) => m.id === edit) : undefined;
+  const forceTournamentId = editingMatch && editingMatch.tournament_id !== selectedTournamentId ? editingMatch.tournament_id : undefined;
+  const effectiveSelectedTournamentId = forceTournamentId ?? selectedTournamentId;
+  const effectiveIsAllSelected = forceTournamentId ? false : isAllSelected;
+
+  const displayedGroups = effectiveIsAllSelected
+    ? tournamentGroups
+    : tournamentGroups.filter((g) => g.tournamentId === effectiveSelectedTournamentId);
+  const dayGroups = effectiveIsAllSelected ? groupMatchesByDay(matchList) : [];
+
+  const isFiltered =
+    isBaseMatchFilterActive({
+      statusParam,
+      dateFrom: dateFromFilter,
+      dateTo: dateToFilter,
+      tournamentParam,
+      defaultTournamentId,
+    }) || !!teamFilter;
+
+  function renderMatchRow(m: MatchRow, showTournament?: boolean) {
+    if (edit === m.id) {
+      return (
+        <div key={m.id} className="rounded-xl border border-brand-blue/30 bg-brand-blue/5 p-4">
+          <form action={updateMatch} className="flex flex-col gap-3">
+            <input type="hidden" name="id" value={m.id} />
+            <div className="flex flex-wrap gap-3">
+              {m.status === 'programado' ? (
+                <TeamTournamentSelect
+                  idPrefix={`edit-${m.id}`}
+                  tournaments={tournamentList}
+                  rostersByTournament={rostersByTournament}
+                  defaultTournamentId={m.tournament_id}
+                  defaultTeamId={m.home_team_id}
+                  defaultTeamName={m.teams?.name}
+                />
+              ) : (
+                <>
+                  <input type="hidden" name="tournament_id" value={m.tournament_id} />
+                  <input type="hidden" name="home_team_id" value={m.home_team_id} />
+                  <p className="text-sm text-neutral-500">
+                    {m.tournaments?.name} · {m.teams?.name} (no editable: el partido ya{' '}
+                    {m.status === 'en_vivo' ? 'está en vivo' : 'finalizó'})
+                  </p>
+                </>
+              )}
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-neutral-500">Rival</label>
+                <input
+                  name="away_team_name"
+                  defaultValue={m.away_team_name}
+                  required
+                  className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-neutral-500">Fecha y hora</label>
+                <input
+                  name="scheduled_at"
+                  type="datetime-local"
+                  defaultValue={toDatetimeLocalValue(m.scheduled_at)}
+                  required
+                  className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-neutral-500">Cancha / ubicación</label>
+                <input
+                  name="location"
+                  defaultValue={m.location ?? ''}
+                  className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-neutral-500">Scorekeeper</label>
+                <select
+                  name="scorekeeper_id"
+                  defaultValue={m.scorekeeper_id ?? ''}
+                  className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
+                >
+                  <option value="">Sin asignar</option>
+                  {scorekeeperList.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
+              >
+                Guardar
+              </button>
+              <a href={BASE_PATH} className="text-sm text-neutral-500 hover:underline">
+                Cancelar
+              </a>
+            </div>
+          </form>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        key={m.id}
+        className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-neutral-200 p-4"
+      >
+        <div>
+          <p className="font-medium text-neutral-900">
+            {m.teams?.name ?? '—'} vs {m.away_team_name}
+          </p>
+          <p className="text-sm text-neutral-500">
+            {new Date(m.scheduled_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}{' '}
+            · {m.location || 'sin cancha definida'}
+            {showTournament && m.tournaments?.name ? ` · ${m.tournaments.name}` : ''}
+          </p>
+          <p className="text-sm text-neutral-500">Scorekeeper: {m.scorekeeper?.full_name ?? 'sin asignar'}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-2 text-sm">
+          <span className={matchStatusBadgeClass(m.status)}>{MATCH_STATUS_LABELS[m.status] ?? m.status}</span>
+          <div className="flex flex-wrap justify-end gap-3">
+            {m.status !== 'programado' && (
+              <a href={`/dashboard/reports/matches/${m.id}`} className="text-brand-blue hover:underline">
+                Box score
+              </a>
+            )}
+            <a href={`${BASE_PATH}?edit=${m.id}`} className="text-brand-blue hover:underline">
+              Editar
+            </a>
+            {m.status === 'programado' && (
+              <form action={deleteMatch}>
+                <input type="hidden" name="id" value={m.id} />
+                <button type="submit" className="text-red-600 hover:underline">
+                  Eliminar
+                </button>
+              </form>
+            )}
+          </div>
+          {m.status !== 'programado' && <ForceDeleteMatchButton matchId={m.id} awayTeamName={m.away_team_name} />}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -115,41 +273,14 @@ export default async function MatchesPage({
         </p>
       )}
 
-      <form method="GET" className="mt-4 flex flex-wrap items-end gap-2">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-neutral-500" htmlFor="filter-tournament">
-            Torneo
-          </label>
-          <select
-            id="filter-tournament"
-            name="tournament_id"
-            defaultValue={tournamentFilter ?? ''}
-            className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-          >
-            <option value="">Todos</option>
-            {tournamentList.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-neutral-500" htmlFor="filter-status">
-            Estado
-          </label>
-          <select
-            id="filter-status"
-            name="status"
-            defaultValue={statusFilter ?? ''}
-            className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-          >
-            <option value="">Todos</option>
-            <option value="programado">Programado</option>
-            <option value="en_vivo">En vivo</option>
-            <option value="finalizado">Finalizado</option>
-          </select>
-        </div>
+      <MatchStatusDateFilters
+        basePath={BASE_PATH}
+        statusValue={statusFilter}
+        dateFrom={dateFromFilter}
+        dateTo={dateToFilter}
+        tournamentIdToPreserve={tournamentParam}
+        isFiltered={isFiltered}
+      >
         <div className="flex flex-col gap-1">
           <label className="text-xs text-neutral-500" htmlFor="filter-team">
             Equipo
@@ -168,199 +299,36 @@ export default async function MatchesPage({
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-neutral-500" htmlFor="filter-date-from">
-            Desde
-          </label>
-          <input
-            id="filter-date-from"
-            type="date"
-            name="date_from"
-            defaultValue={dateFromFilter ?? ''}
-            className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-neutral-500" htmlFor="filter-date-to">
-            Hasta
-          </label>
-          <input
-            id="filter-date-to"
-            type="date"
-            name="date_to"
-            defaultValue={dateToFilter ?? ''}
-            className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-          />
-        </div>
-        <button
-          type="submit"
-          className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100"
-        >
-          Filtrar
-        </button>
-        {(tournamentFilter || statusFilter || teamFilter || dateFromFilter || dateToFilter) && (
-          <a href="/dashboard/admin/matches" className="text-sm text-neutral-500 hover:underline">
-            Limpiar
-          </a>
-        )}
-      </form>
+      </MatchStatusDateFilters>
 
-      <div className="mt-6 flex flex-col gap-3">
-        {tournamentGroups.map((group, idx) => (
-          <TournamentGroupAccordion
-            key={group.tournamentId}
-            name={group.tournamentName}
-            matchCount={group.matches.length}
-            defaultOpen={idx === defaultOpenIdx || group.tournamentId === editingTournamentId}
-          >
-            {group.matches.map((m) =>
-                edit === m.id ? (
-                  <div
-                    key={m.id}
-                    className="rounded-xl border border-brand-blue/30 bg-brand-blue/5 p-4"
-                  >
-                    <form action={updateMatch} className="flex flex-col gap-3">
-                      <input type="hidden" name="id" value={m.id} />
-                      <div className="flex flex-wrap gap-3">
-                        {m.status === 'programado' ? (
-                          <TeamTournamentSelect
-                            idPrefix={`edit-${m.id}`}
-                            tournaments={tournamentList}
-                            rostersByTournament={rostersByTournament}
-                            defaultTournamentId={m.tournament_id}
-                            defaultTeamId={m.home_team_id}
-                            defaultTeamName={m.teams?.name}
-                          />
-                        ) : (
-                          <>
-                            <input type="hidden" name="tournament_id" value={m.tournament_id} />
-                            <input type="hidden" name="home_team_id" value={m.home_team_id} />
-                            <p className="text-sm text-neutral-500">
-                              {m.tournaments?.name} · {m.teams?.name} (no editable: el partido ya{' '}
-                              {m.status === 'en_vivo' ? 'está en vivo' : 'finalizó'})
-                            </p>
-                          </>
-                        )}
-                        <div className="flex flex-col gap-1">
-                          <label className="text-xs text-neutral-500">Rival</label>
-                          <input
-                            name="away_team_name"
-                            defaultValue={m.away_team_name}
-                            required
-                            className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-                          />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <label className="text-xs text-neutral-500">Fecha y hora</label>
-                          <input
-                            name="scheduled_at"
-                            type="datetime-local"
-                            defaultValue={toDatetimeLocalValue(m.scheduled_at)}
-                            required
-                            className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-                          />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <label className="text-xs text-neutral-500">Cancha / ubicación</label>
-                          <input
-                            name="location"
-                            defaultValue={m.location ?? ''}
-                            className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-                          />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <label className="text-xs text-neutral-500">Scorekeeper</label>
-                          <select
-                            name="scorekeeper_id"
-                            defaultValue={m.scorekeeper_id ?? ''}
-                            className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-                          >
-                            <option value="">Sin asignar</option>
-                            {scorekeeperList.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.full_name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                      <div className="flex gap-3">
-                        <button
-                          type="submit"
-                          className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
-                        >
-                          Guardar
-                        </button>
-                        <a href="/dashboard/admin/matches" className="text-sm text-neutral-500 hover:underline">
-                          Cancelar
-                        </a>
-                      </div>
-                    </form>
-                  </div>
-                ) : (
-                  <div
-                    key={m.id}
-                    className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-neutral-200 p-4"
-                  >
-                    <div>
-                      <p className="font-medium text-neutral-900">
-                        {m.teams?.name ?? '—'} vs {m.away_team_name}
-                      </p>
-                      <p className="text-sm text-neutral-500">
-                        {new Date(m.scheduled_at).toLocaleString('es-CO', {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        })}{' '}
-                        · {m.location || 'sin cancha definida'}
-                      </p>
-                      <p className="text-sm text-neutral-500">
-                        Scorekeeper: {m.scorekeeper?.full_name ?? 'sin asignar'}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-2 text-sm">
-                      <span
-                        className={
-                          m.status === 'programado'
-                            ? 'rounded-full bg-neutral-200 px-2 py-0.5 text-xs text-neutral-600'
-                            : m.status === 'en_vivo'
-                              ? 'rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-700'
-                              : 'rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700'
-                        }
-                      >
-                        {STATUS_LABELS[m.status] ?? m.status}
-                      </span>
-                      <div className="flex flex-wrap justify-end gap-3">
-                        {m.status !== 'programado' && (
-                          <a href={`/dashboard/reports/matches/${m.id}`} className="text-brand-blue hover:underline">
-                            Box score
-                          </a>
-                        )}
-                        <a
-                          href={`/dashboard/admin/matches?edit=${m.id}`}
-                          className="text-brand-blue hover:underline"
-                        >
-                          Editar
-                        </a>
-                        {m.status === 'programado' && (
-                          <form action={deleteMatch}>
-                            <input type="hidden" name="id" value={m.id} />
-                            <button type="submit" className="text-red-600 hover:underline">
-                              Eliminar
-                            </button>
-                          </form>
-                        )}
-                      </div>
-                      {m.status !== 'programado' && (
-                        <ForceDeleteMatchButton matchId={m.id} awayTeamName={m.away_team_name} />
-                      )}
-                    </div>
-                  </div>
-                )
-              )}
-          </TournamentGroupAccordion>
-        ))}
-        {matchList.length === 0 && (
-          <p className="text-sm text-neutral-500">No hay partidos con ese filtro.</p>
+      <TournamentPills
+        groups={tournamentGroups}
+        totalCount={matchList.length}
+        isAllSelected={effectiveIsAllSelected}
+        selectedTournamentId={effectiveSelectedTournamentId}
+        buildHref={(tournamentId) =>
+          buildTournamentTabHref(
+            BASE_PATH,
+            { status: statusParam, date_from: dateFromFilter, date_to: dateToFilter, team_id: teamFilter },
+            tournamentId
+          )
+        }
+      />
+
+      <div className="mt-4 flex flex-col gap-4">
+        {effectiveIsAllSelected
+          ? dayGroups.map((day) => (
+              <div key={day.dateKey}>
+                <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                  {formatDayHeading(day.dateKey)}
+                </h2>
+                <div className="flex flex-col gap-3">{day.matches.map((m) => renderMatchRow(m, true))}</div>
+              </div>
+            ))
+          : displayedGroups.flatMap((group) => group.matches).map((m) => renderMatchRow(m))}
+        {matchList.length === 0 && <p className="text-sm text-neutral-500">No hay partidos con ese filtro.</p>}
+        {matchList.length > 0 && displayedGroups.length === 0 && !effectiveIsAllSelected && (
+          <p className="text-sm text-neutral-500">Sin partidos de este torneo con ese filtro.</p>
         )}
       </div>
 

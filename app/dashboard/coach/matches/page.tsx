@@ -1,17 +1,14 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { groupMatchesByTournament, indexOfMostRecentGroup } from '@/lib/matches/groupByTournament';
-import { TournamentGroupAccordion } from '../../TournamentGroupAccordion';
+import { groupMatchesByDay, formatDayHeading } from '@/lib/matches/groupByDay';
+import { compareMatchesByUrgency } from '@/lib/matches/sortByUrgency';
+import { resolveTournamentSelection, buildTournamentTabHref, isBaseMatchFilterActive } from '@/lib/matches/tournamentTabs';
+import { MatchCard, type MatchCardData } from '../../MatchCard';
+import { MatchStatusDateFilters } from '../../MatchStatusDateFilters';
+import { TournamentPills } from '../../TournamentPills';
 
-type MatchRow = {
-  id: string;
-  scheduled_at: string;
-  away_team_name: string;
-  status: string;
-  tournament_id: string;
-  teams: { name: string } | null;
-  tournaments: { name: string } | null;
-};
+type MatchRow = MatchCardData & { tournament_id: string };
 
 type RosterRow = {
   id: string;
@@ -21,13 +18,21 @@ type RosterRow = {
   tournaments: { name: string } | null;
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  programado: 'Programado',
-  en_vivo: 'En vivo',
-  finalizado: 'Finalizado',
-};
+const BASE_PATH = '/dashboard/coach/matches';
 
-export default async function CoachMatchesPage() {
+export default async function CoachMatchesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; date_from?: string; date_to?: string; tournament_id?: string }>;
+}) {
+  const {
+    status: statusParam,
+    date_from: dateFromFilter,
+    date_to: dateToFilter,
+    tournament_id: tournamentParam,
+  } = await searchParams;
+  const statusFilter = statusParam ?? 'active';
+
   const supabase = await createClient();
 
   const {
@@ -37,15 +42,23 @@ export default async function CoachMatchesPage() {
   const { data: coachTeams } = await supabase.from('coach_teams').select('team_id').eq('coach_id', user!.id);
   const teamIds = (coachTeams ?? []).map((t) => t.team_id);
 
+  let matchesQuery = supabase
+    .from('matches')
+    .select('id, scheduled_at, location, away_team_name, status, tournament_id, teams(name), tournaments(name)')
+    .in('home_team_id', teamIds);
+
+  if (statusFilter === 'active') {
+    matchesQuery = matchesQuery.in('status', ['programado', 'en_vivo']);
+  } else if (statusFilter) {
+    matchesQuery = matchesQuery.eq('status', statusFilter);
+  }
+  if (dateFromFilter) matchesQuery = matchesQuery.gte('scheduled_at', `${dateFromFilter}T00:00:00`);
+  if (dateToFilter) matchesQuery = matchesQuery.lte('scheduled_at', `${dateToFilter}T23:59:59`);
+
   const [{ data: matches }, { data: rosters }] =
     teamIds.length > 0
       ? await Promise.all([
-          supabase
-            .from('matches')
-            .select('id, scheduled_at, away_team_name, status, tournament_id, teams(name), tournaments(name)')
-            .in('home_team_id', teamIds)
-            .order('scheduled_at', { ascending: false })
-            .returns<MatchRow[]>(),
+          matchesQuery.order('scheduled_at', { ascending: true }).returns<MatchRow[]>(),
           supabase
             .from('rosters')
             .select('id, team_id, tournament_id, teams(name), tournaments(name)')
@@ -54,10 +67,27 @@ export default async function CoachMatchesPage() {
         ])
       : [{ data: [] as MatchRow[] }, { data: [] as RosterRow[] }];
 
-  const matchList = matches ?? [];
   const rosterList = rosters ?? [];
+  const matchList = (matches ?? []).slice().sort(compareMatchesByUrgency);
   const tournamentGroups = groupMatchesByTournament(matchList);
   const defaultOpenIdx = indexOfMostRecentGroup(tournamentGroups);
+  const { defaultTournamentId, selectedTournamentId, isAllSelected } = resolveTournamentSelection(
+    tournamentGroups,
+    defaultOpenIdx,
+    tournamentParam
+  );
+  const displayedGroups = isAllSelected
+    ? tournamentGroups
+    : tournamentGroups.filter((g) => g.tournamentId === selectedTournamentId);
+  const dayGroups = isAllSelected ? groupMatchesByDay(matchList) : [];
+
+  const isFiltered = isBaseMatchFilterActive({
+    statusParam,
+    dateFrom: dateFromFilter,
+    dateTo: dateToFilter,
+    tournamentParam,
+    defaultTournamentId,
+  });
 
   return (
     <div className="mx-auto max-w-2xl p-6">
@@ -82,36 +112,55 @@ export default async function CoachMatchesPage() {
       </div>
 
       <h2 className="mt-8 text-sm font-semibold text-neutral-700">Partidos</h2>
-      <div className="mt-2 flex flex-col gap-3">
-        {tournamentGroups.map((group, idx) => (
-          <TournamentGroupAccordion
-            key={group.tournamentId}
-            name={group.tournamentName}
-            matchCount={group.matches.length}
-            defaultOpen={idx === defaultOpenIdx}
-          >
-            {group.matches.map((m) => (
-              <a
-                key={m.id}
-                href={`/dashboard/reports/matches/${m.id}`}
-                className="flex items-center justify-between rounded-xl border border-neutral-200 bg-white p-4 hover:border-brand-blue"
-              >
-                <div>
-                  <p className="font-medium text-neutral-900">
-                    {m.teams?.name ?? '—'} vs {m.away_team_name}
-                  </p>
-                  <p className="text-sm text-neutral-500">
-                    {new Date(m.scheduled_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}
-                  </p>
+
+      <MatchStatusDateFilters
+        basePath={BASE_PATH}
+        statusValue={statusFilter}
+        dateFrom={dateFromFilter}
+        dateTo={dateToFilter}
+        tournamentIdToPreserve={tournamentParam}
+        isFiltered={isFiltered}
+      />
+
+      <TournamentPills
+        groups={tournamentGroups}
+        totalCount={matchList.length}
+        isAllSelected={isAllSelected}
+        selectedTournamentId={selectedTournamentId}
+        buildHref={(tournamentId) =>
+          buildTournamentTabHref(
+            BASE_PATH,
+            { status: statusParam, date_from: dateFromFilter, date_to: dateToFilter },
+            tournamentId
+          )
+        }
+      />
+
+      <div className="mt-4 flex flex-col gap-4">
+        {isAllSelected
+          ? dayGroups.map((day) => (
+              <div key={day.dateKey}>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                  {formatDayHeading(day.dateKey)}
+                </h3>
+                <div className="flex flex-col gap-3">
+                  {day.matches.map((m) => (
+                    <MatchCard key={m.id} match={m} href={`/dashboard/reports/matches/${m.id}`} showTournament />
+                  ))}
                 </div>
-                <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs text-neutral-600">
-                  {STATUS_LABELS[m.status] ?? m.status}
-                </span>
-              </a>
-            ))}
-          </TournamentGroupAccordion>
-        ))}
-        {matchList.length === 0 && <p className="text-sm text-neutral-500">No hay partidos todavía.</p>}
+              </div>
+            ))
+          : displayedGroups
+              .flatMap((group) => group.matches)
+              .map((m) => <MatchCard key={m.id} match={m} href={`/dashboard/reports/matches/${m.id}`} />)}
+        {matchList.length === 0 && (
+          <p className="text-sm text-neutral-500">
+            {isFiltered ? 'No hay partidos con ese filtro.' : 'No hay partidos todavía.'}
+          </p>
+        )}
+        {matchList.length > 0 && displayedGroups.length === 0 && (
+          <p className="text-sm text-neutral-500">Sin partidos de este torneo con ese filtro.</p>
+        )}
       </div>
 
       <Link href="/dashboard" className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
