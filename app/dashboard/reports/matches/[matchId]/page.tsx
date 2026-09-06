@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveMembership } from '@/lib/auth/activeMembership';
 import { loadMatchBoxScore } from '@/lib/reports/matchBoxScore';
 import { StatsTables } from '../../StatsTables';
+import { ReopenMatchButton } from '../../../scorekeeper/[matchId]/ReopenMatchButton';
 
 const STATUS_LABELS: Record<string, string> = {
   programado: 'Programado',
@@ -18,9 +20,13 @@ export default async function MatchBoxScorePage({
   const { matchId } = await params;
   const supabase = await createClient();
 
-  const result = await loadMatchBoxScore(supabase, matchId);
+  const [result, membership] = await Promise.all([
+    loadMatchBoxScore(supabase, matchId),
+    getActiveMembership(supabase),
+  ]);
   if (!result.ok) redirect('/dashboard?error=unauthorized');
   const match = result.data;
+  const canReopen = membership?.role === 'admin' && match.status === 'finalizado';
 
   return (
     <div className="mx-auto w-full max-w-4xl p-6">
@@ -66,6 +72,14 @@ export default async function MatchBoxScorePage({
             {STATUS_LABELS[match.status] ?? match.status}
           </span>
         </div>
+        {canReopen && (
+          <div className="mt-3 flex justify-center">
+            <ReopenMatchButton
+              matchId={matchId}
+              buttonClassName="rounded-lg border border-brand-blue px-3 py-1.5 text-sm font-semibold text-brand-blue hover:bg-brand-blue/5"
+            />
+          </div>
+        )}
       </div>
 
       <div className="mt-6">

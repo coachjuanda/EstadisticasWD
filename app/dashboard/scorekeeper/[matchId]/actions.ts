@@ -2,26 +2,32 @@
 
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveMembership } from '@/lib/auth/activeMembership';
 
-// "Ni siquiera otro scorekeeper" puede tocar un partido que no es suyo --
-// esto se repite en cada acción a propósito (Server Functions son
-// alcanzables por POST directo, no solo desde la UI, así que cada una
-// verifica dueño del partido por su cuenta en vez de confiar en que la
-// pantalla no muestre el botón).
-async function requireOwnMatch(matchId: string) {
+// Puede gestionar el partido: el scorekeeper que lo tiene asignado (nunca
+// otro scorekeeper -- eso se sigue exigiendo abajo), o el admin del club,
+// sin importar quién sea el scorekeeper asignado (el admin no anota
+// partidos, pero necesita poder corregir/reabrir cualquiera cuando le
+// reportan un error después). Esto se repite en cada acción a propósito
+// (Server Functions son alcanzables por POST directo, no solo desde la UI,
+// así que cada una verifica el permiso por su cuenta en vez de confiar en
+// que la pantalla no muestre el botón).
+async function requireCanManageMatch(matchId: string) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const { data: match } = await supabase
-    .from('matches')
-    .select('id, status, scorekeeper_id')
-    .eq('id', matchId)
-    .single();
+  const [{ data: match }, membership] = await Promise.all([
+    supabase.from('matches').select('id, status, scorekeeper_id').eq('id', matchId).single(),
+    getActiveMembership(supabase),
+  ]);
 
-  if (!match || match.scorekeeper_id !== user.id) {
+  const isOwnScorekeeper = match?.scorekeeper_id === user.id;
+  const isAdmin = membership?.role === 'admin';
+
+  if (!match || !(isOwnScorekeeper || isAdmin)) {
     redirect('/dashboard?error=unauthorized');
   }
 
@@ -30,7 +36,7 @@ async function requireOwnMatch(matchId: string) {
 
 export async function startMatch(formData: FormData) {
   const matchId = formData.get('match_id') as string;
-  const { supabase, match } = await requireOwnMatch(matchId);
+  const { supabase, match } = await requireCanManageMatch(matchId);
 
   if (match.status !== 'programado') {
     redirect(`/dashboard/scorekeeper/${matchId}`);
@@ -45,15 +51,19 @@ export async function startMatch(formData: FormData) {
   redirect(`/dashboard/scorekeeper/${matchId}`);
 }
 
-// Reabrir: solo el scorekeeper que cerró ESE partido (requireOwnMatch ya
-// filtra por scorekeeper_id = él mismo, igual que el resto de acciones acá).
-// Vuelve a "en_vivo" para que recupere edición normal -- la policy de
-// match_player_stats ya exige ese estado, así que no hace falta tocar nada
-// más para que la edición funcione de nuevo. La confirmación explícita vive
-// en el cliente (ReopenMatchButton), esto es la validación de servidor.
+// Reabrir: el scorekeeper que cerró ESE partido (nunca otro scorekeeper), o
+// el admin en cualquier partido finalizado del club -- ver
+// requireCanManageMatch. Vuelve a "en_vivo" para que recupere edición
+// normal -- la policy de match_player_stats ya exige ese estado para
+// scorekeeper, y la de admin no tiene esa restricción, así que no hace
+// falta tocar nada más para que la edición funcione de nuevo. La
+// confirmación explícita vive en el cliente (ReopenMatchButton), esto es la
+// validación de servidor. Reutilizado tal cual desde admin/matches y el
+// box score -- mismo botón, misma acción, mismo destino (la pantalla de
+// captura en vivo).
 export async function reopenMatch(formData: FormData) {
   const matchId = formData.get('match_id') as string;
-  const { supabase, match } = await requireOwnMatch(matchId);
+  const { supabase, match } = await requireCanManageMatch(matchId);
 
   if (match.status !== 'finalizado') {
     redirect(`/dashboard/scorekeeper/${matchId}`);

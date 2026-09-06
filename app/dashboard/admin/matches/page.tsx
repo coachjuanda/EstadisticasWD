@@ -10,6 +10,7 @@ import { TournamentPills } from '../../TournamentPills';
 import { createMatch, updateMatch, deleteMatch } from './actions';
 import { TeamTournamentSelect } from './TeamTournamentSelect';
 import { ForceDeleteMatchButton } from './ForceDeleteMatchButton';
+import { ReopenMatchButton } from '../../scorekeeper/[matchId]/ReopenMatchButton';
 
 type Tournament = { id: string; name: string };
 type TeamOption = { id: string; name: string };
@@ -240,6 +241,9 @@ export default async function MatchesPage({
             <a href={`${BASE_PATH}?edit=${m.id}`} className="text-brand-blue hover:underline">
               Editar
             </a>
+            {m.status === 'finalizado' && (
+              <ReopenMatchButton matchId={m.id} buttonClassName="text-brand-blue hover:underline" />
+            )}
             {m.status === 'programado' && (
               <form action={deleteMatch}>
                 <input type="hidden" name="id" value={m.id} />

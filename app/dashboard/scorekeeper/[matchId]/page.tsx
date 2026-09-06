@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveMembership } from '@/lib/auth/activeMembership';
 import { startMatch } from './actions';
 import { LiveMatchClient, type PlayerData, type StatDef } from './LiveMatchClient';
 import { ReopenMatchButton } from './ReopenMatchButton';
@@ -16,9 +17,13 @@ export default async function ScorekeeperMatchPage({
   const { error } = await searchParams;
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [
+    {
+      data: { user },
+    },
+    membership,
+  ] = await Promise.all([supabase.auth.getUser(), getActiveMembership(supabase)]);
+  const isAdmin = membership?.role === 'admin';
 
   const { data: match } = await supabase
     .from('matches')
@@ -41,8 +46,10 @@ export default async function ScorekeeperMatchPage({
 
   // "Ni siquiera otro scorekeeper": RLS permite leer cualquier partido del
   // club (política "matches: club members read"), así que el bloqueo de
-  // "este partido no es tuyo" tiene que vivir acá, en la app.
-  if (!match || match.scorekeeper_id !== user?.id) {
+  // "este partido no es tuyo" tiene que vivir acá, en la app. El admin sí
+  // entra a cualquier partido -- no anota, pero necesita poder corregir uno
+  // que reabrió sin importar quién sea el scorekeeper asignado.
+  if (!match || !(match.scorekeeper_id === user?.id || isAdmin)) {
     redirect('/dashboard?error=unauthorized');
   }
 
