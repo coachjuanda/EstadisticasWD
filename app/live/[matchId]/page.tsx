@@ -37,10 +37,11 @@ export default async function PublicLiveMatchPage({
   const { matchId } = await params;
   const supabase = createPublicClient();
 
+  // Funciones RPC que exigen el ID del partido, en vez de leer las vistas
+  // public_* directo: así la clave anon no permite listar todos los
+  // partidos ni todas las estadísticas de una sola vez.
   const { data: match } = await supabase
-    .from('public_match_summary')
-    .select('*')
-    .eq('match_id', matchId)
+    .rpc('get_public_match_summary', { p_match_id: matchId })
     .maybeSingle<MatchSummary>();
 
   if (!match) {
@@ -54,11 +55,7 @@ export default async function PublicLiveMatchPage({
   }
 
   const [{ data: players }, { data: statColumns }] = await Promise.all([
-    supabase
-      .from('public_match_player_stats')
-      .select('athlete_id, athlete_full_name, jersey_number, stats')
-      .eq('match_id', matchId)
-      .returns<PlayerStat[]>(),
+    supabase.rpc('get_public_match_player_stats', { p_match_id: matchId }),
     supabase
       .from('public_tournament_stat_config')
       .select('key, label, scope, applies_to, sort_order')
@@ -66,7 +63,7 @@ export default async function PublicLiveMatchPage({
       .returns<StatColumn[]>(),
   ]);
 
-  const playerList = (players ?? []).sort((a, b) => (a.jersey_number ?? 999) - (b.jersey_number ?? 999));
+  const playerList = ((players ?? []) as PlayerStat[]).sort((a, b) => (a.jersey_number ?? 999) - (b.jersey_number ?? 999));
   // Una sola tabla mezclando jugadores de campo y porteros -- las
   // estadísticas de equipo (PP, offsides, etc.) no tienen sentido como
   // columna de un jugador individual, así que se excluyen (siguen contando
