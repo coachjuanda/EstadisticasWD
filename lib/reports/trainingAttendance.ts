@@ -204,7 +204,11 @@ export async function loadCoachTrainingAttendance(
     }
     aggMap.get(row.coach_id)!.sessionsPresent += 1;
   }
-  const summary = [...aggMap.values()].sort((a, b) => b.sessionsPresent - a.sessionsPresent);
+  // Empate en número de sesiones: por nombre, para que el orden no dependa de
+  // cómo devuelva las filas la base.
+  const summary = [...aggMap.values()].sort(
+    (a, b) => b.sessionsPresent - a.sessionsPresent || a.fullName.localeCompare(b.fullName)
+  );
 
   const detail = rows
     .filter((row) => row.coach_id === coachId)
