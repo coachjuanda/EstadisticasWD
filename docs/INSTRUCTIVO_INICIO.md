@@ -78,6 +78,9 @@ Para probar en iPad/celular en la misma red Wi-Fi: usa la IP del Mac (la muestra
 ## Paso 6 — Comprobar que todo está sano (antes de subir cambios)
 
 ```bash
+npm test
+```
+```bash
 npx tsc --noEmit
 ```
 ```bash
@@ -86,7 +89,7 @@ npm run lint
 ```bash
 npm run build
 ```
-Los tres deben pasar sin errores. El build es importante: Vercel falla si falla aquí (ya pasó con `/cambiar-clave`).
+Los cuatro deben pasar sin errores. `npm test` corre las pruebas automáticas (Vitest) en menos de un segundo; mientras programas, `npm run test:watch` las vuelve a correr cada vez que guardas un archivo. El build es importante: Vercel falla si falla aquí (ya pasó con `/cambiar-clave`).
 
 ## Paso 7 — Flujo de trabajo con Claude
 
