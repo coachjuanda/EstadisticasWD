@@ -31,6 +31,32 @@ type CoachAttendanceRow = {
   } | null;
 };
 
+// PostgREST (Supabase) devuelve como máximo 1000 filas por consulta y corta
+// el resto EN SILENCIO -- sin error, los totales y porcentajes simplemente
+// salen mal. training_attendance crece ~190 filas/mes, así que este reporte
+// sin filtro de fecha pasa ese tope en pocos meses. fetchAllRows pide
+// bloques consecutivos con .range() hasta que un bloque llega incompleto.
+// La consulta debe venir con un .order() estable (por clave única) para que
+// los bloques no se solapen ni se salten filas entre una página y otra.
+export const PAGE_SIZE = 1000;
+
+async function fetchAllRows<T>(
+  buildQuery: () => {
+    range: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
+  }
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await buildQuery().range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    // Mismo cast que hacía .returns<T[]>() antes: el cliente no tiene tipos
+    // generados de la BD, así que infiere los joins como arreglos.
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
 async function requireAdmin(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>
@@ -61,31 +87,38 @@ export async function loadAthleteTrainingAttendance(
 
   const { divisionIds, dateFrom, dateTo, athleteId } = filters;
 
-  let sessionsQuery = supabase
-    .from('training_sessions')
-    .select('id, scheduled_at, training_session_divisions(division_id, divisions(name))');
-  if (dateFrom) sessionsQuery = sessionsQuery.gte('scheduled_at', `${dateFrom}T00:00:00`);
-  if (dateTo) sessionsQuery = sessionsQuery.lte('scheduled_at', `${dateTo}T23:59:59`);
+  const sessionsData = await fetchAllRows<SessionRow>(() => {
+    let q = supabase
+      .from('training_sessions')
+      .select('id, scheduled_at, training_session_divisions(division_id, divisions(name))');
+    if (dateFrom) q = q.gte('scheduled_at', `${dateFrom}T00:00:00`);
+    if (dateTo) q = q.lte('scheduled_at', `${dateTo}T23:59:59`);
+    return q.order('id');
+  });
 
-  const { data: sessionsData } = await sessionsQuery.returns<SessionRow[]>();
-
-  let sessions = sessionsData ?? [];
+  let sessions = sessionsData;
   if (divisionIds.length > 0) {
     sessions = sessions.filter((s) => s.training_session_divisions.some((d) => divisionIds.includes(d.division_id)));
   }
   const sessionById = new Map(sessions.map((s) => [s.id, s]));
-  const sessionIds = sessions.map((s) => s.id);
 
+  // El rango de fechas se filtra en la base vía el join con training_sessions
+  // (en vez de mandar la lista de IDs de sesión en un .in(), que con cientos
+  // de sesiones vuelve la URL demasiado larga). La división no se puede
+  // filtrar igual de fácil (relación muchos-a-muchos), así que se descartan
+  // aquí las filas de sesiones que no quedaron en sessionById.
   let attendanceRows: AttendanceRow[] = [];
-  if (sessionIds.length > 0) {
-    let attendanceQuery = supabase
-      .from('training_attendance')
-      .select('id, athlete_id, training_session_id, present, athlete_profiles(full_name)')
-      .in('training_session_id', sessionIds);
-    if (athleteId) attendanceQuery = attendanceQuery.eq('athlete_id', athleteId);
-
-    const { data } = await attendanceQuery.returns<AttendanceRow[]>();
-    attendanceRows = data ?? [];
+  if (sessions.length > 0) {
+    const fetched = await fetchAllRows<AttendanceRow>(() => {
+      let q = supabase
+        .from('training_attendance')
+        .select('id, athlete_id, training_session_id, present, athlete_profiles(full_name), training_sessions!inner(scheduled_at)');
+      if (dateFrom) q = q.gte('training_sessions.scheduled_at', `${dateFrom}T00:00:00`);
+      if (dateTo) q = q.lte('training_sessions.scheduled_at', `${dateTo}T23:59:59`);
+      if (athleteId) q = q.eq('athlete_id', athleteId);
+      return q.order('id');
+    });
+    attendanceRows = fetched.filter((row) => sessionById.has(row.training_session_id));
   }
 
   const aggMap = new Map<string, AthleteAttendanceSummaryRow>();
@@ -114,9 +147,13 @@ export async function loadAthleteTrainingAttendance(
         present: row.present,
       };
     })
-    .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
+    // Desempate por división: dos sesiones a la misma hora (p. ej. U8 y U10
+    // en paralelo) salían en el orden arbitrario que devolviera la base.
+    .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt) || a.divisionNames.localeCompare(b.divisionNames));
 
-  const divisionNames = [...new Set(sessions.flatMap((s) => s.training_session_divisions.map((d) => d.divisions?.name).filter(Boolean)))] as string[];
+  const divisionNames = (
+    [...new Set(sessions.flatMap((s) => s.training_session_divisions.map((d) => d.divisions?.name).filter(Boolean)))] as string[]
+  ).sort((a, b) => a.localeCompare(b));
   const athleteName = athleteId ? summary.find((a) => a.athleteId === athleteId)?.fullName ?? attendanceRows[0]?.athlete_profiles?.full_name : undefined;
 
   return {
@@ -148,16 +185,17 @@ export async function loadCoachTrainingAttendance(
   // división particular en una sesión (puede supervisar varias a la vez),
   // así que el panel de entrenadores solo respeta el rango de fechas
   // (compartido con el panel de deportistas), nunca la división elegida ahí.
-  let coachQuery = supabase
-    .from('training_session_coaches')
-    .select(
-      'coach_id, training_session_id, people(full_name), training_sessions!inner(scheduled_at, training_session_divisions(divisions(name)))'
-    );
-  if (dateFrom) coachQuery = coachQuery.gte('training_sessions.scheduled_at', `${dateFrom}T00:00:00`);
-  if (dateTo) coachQuery = coachQuery.lte('training_sessions.scheduled_at', `${dateTo}T23:59:59`);
-
-  const { data: coachAttendanceRows } = await coachQuery.returns<CoachAttendanceRow[]>();
-  const rows = coachAttendanceRows ?? [];
+  const rows = await fetchAllRows<CoachAttendanceRow>(() => {
+    let q = supabase
+      .from('training_session_coaches')
+      .select(
+        'coach_id, training_session_id, people(full_name), training_sessions!inner(scheduled_at, training_session_divisions(divisions(name)))'
+      );
+    if (dateFrom) q = q.gte('training_sessions.scheduled_at', `${dateFrom}T00:00:00`);
+    if (dateTo) q = q.lte('training_sessions.scheduled_at', `${dateTo}T23:59:59`);
+    // (training_session_id, coach_id) es la clave de la tabla: orden estable.
+    return q.order('training_session_id').order('coach_id');
+  });
 
   const aggMap = new Map<string, CoachAttendanceSummaryRow>();
   for (const row of rows) {
