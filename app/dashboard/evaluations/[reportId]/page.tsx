@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { buildRadarData } from '@/lib/evaluations/radar';
+import { EvaluationRadar } from './EvaluationRadar';
 
 type BlockRow = { id: string; key: string; label: string; sort_order: number };
 type ItemRow = { id: string; block_id: string; key: string; label: string; sort_order: number };
@@ -110,7 +112,10 @@ export default async function EvaluationDetailPage({
   // ni de si el bloque sigue activo en el catálogo.
   const blocks = (blocksData ?? [])
     .map((b) => {
-      const items = (itemsData ?? []).filter((i) => i.block_id === b.id);
+      // Solo los ítems calificados en ESTE reporte: así no aparecen con "—"
+      // los ítems que se desactivaron o movieron de bloque en la plantilla,
+      // y un reporte viejo sigue mostrando exactamente lo que se evaluó.
+      const items = (itemsData ?? []).filter((i) => i.block_id === b.id && scoreByItem.has(i.id));
       const scores = items.map((i) => scoreByItem.get(i.id)).filter((s): s is number => s !== undefined);
       const average = scores.length > 0 ? scores.reduce((a, b2) => a + b2, 0) / scores.length : null;
       return { ...b, items, scores, average, notes: notesByBlock.get(b.id) ?? '' };
@@ -123,12 +128,14 @@ export default async function EvaluationDetailPage({
         Evaluación técnica — {report.athlete_profiles?.full_name ?? '—'}
       </h1>
       <p className="mt-1 text-sm text-neutral-500">
-        {new Date(report.report_date).toLocaleDateString('es-CO', { dateStyle: 'long' })}
+        {new Date(`${report.report_date}T12:00:00`).toLocaleDateString('es-CO', { dateStyle: 'long' })}
         {' · '}
         {report.divisions?.name ?? '—'}
         {' · '}
         Evaluado por {coach?.full_name ?? '—'}
       </p>
+
+      <EvaluationRadar data={buildRadarData(blocks)} />
 
       <div className="mt-6 flex flex-col gap-4">
         {blocks.map((b) => (

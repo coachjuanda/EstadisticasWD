@@ -82,7 +82,7 @@ export function AdminEvaluationsTable({ reports }: { reports: EvaluationRow[] })
               <td className="px-3 py-2 text-neutral-700">{r.coachName}</td>
               <td className="px-3 py-2 text-neutral-700">{r.divisionName}</td>
               <td className="px-3 py-2 text-neutral-700">
-                {new Date(r.reportDate).toLocaleDateString('es-CO', { dateStyle: 'medium' })}
+                {new Date(`${r.reportDate}T12:00:00`).toLocaleDateString('es-CO', { dateStyle: 'medium' })}
               </td>
               <td className="px-3 py-2 text-xs">
                 <a href={`/dashboard/evaluations/${r.id}`} className="text-brand-blue hover:underline">

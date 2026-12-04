@@ -48,7 +48,7 @@ export default async function AthleteEvaluationsPage() {
           >
             <div>
               <p className="font-medium text-neutral-900">
-                {new Date(r.report_date).toLocaleDateString('es-CO', { dateStyle: 'long' })}
+                {new Date(`${r.report_date}T12:00:00`).toLocaleDateString('es-CO', { dateStyle: 'long' })}
               </p>
               <p className="text-sm text-neutral-500">
                 {r.divisions?.name ?? '—'} · Evaluado por {coachNameById.get(r.coach_id) ?? '—'}

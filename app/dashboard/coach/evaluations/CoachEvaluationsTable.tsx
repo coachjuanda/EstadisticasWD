@@ -103,7 +103,7 @@ export function CoachEvaluationsTable({ athletes }: { athletes: AthleteEvalRow[]
               </td>
               <td className="px-3 py-2 text-neutral-700">
                 {a.lastReportDate
-                  ? new Date(a.lastReportDate).toLocaleDateString('es-CO', { dateStyle: 'medium' })
+                  ? new Date(`${a.lastReportDate}T12:00:00`).toLocaleDateString('es-CO', { dateStyle: 'medium' })
                   : 'Sin evaluación'}
               </td>
               <td className="px-3 py-2 text-xs">
