@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { View, Text, Image, StyleSheet } from '@react-pdf/renderer';
 
-export const WILD_DOGS_LOGO_PATH = path.join(process.cwd(), 'public', 'logo-wilddogs.png');
+export const WILD_DOGS_LOGO_PATH = path.join(process.cwd(), 'public', 'logo-rinos-wilddogs.png');
 
 export const styles = StyleSheet.create({
   page: { padding: 28, fontFamily: 'Helvetica' },

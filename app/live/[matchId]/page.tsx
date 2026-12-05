@@ -86,7 +86,7 @@ export default async function PublicLiveMatchPage({
       <div className="mx-auto w-full max-w-3xl">
         <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
           <div className="flex justify-center">
-            <Image src="/logo-wilddogs.png" alt="Wild Dogs" width={40} height={40} priority />
+            <Image src="/logo-rinos-wilddogs.png" alt="Wild Dogs" width={40} height={40} priority />
           </div>
           <div className="mt-2 flex items-center justify-between gap-2">
             <p className="flex-1 text-center text-base font-semibold text-neutral-900 sm:text-xl">

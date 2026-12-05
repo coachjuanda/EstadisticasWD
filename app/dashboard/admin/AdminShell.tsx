@@ -49,7 +49,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </Link>
 
         <div className="mt-4 flex flex-col items-center gap-2 rounded-xl border border-orange-100 bg-orange-50 py-4">
-          <Image src="/logo-wilddogs.png" alt="Wild Dogs" width={92} height={92} />
+          <Image src="/logo-rinos-wilddogs.png" alt="Wild Dogs" width={92} height={92} />
           <span className="text-sm font-semibold text-neutral-800">Wild Dogs</span>
         </div>
 

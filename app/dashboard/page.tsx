@@ -24,7 +24,7 @@ export default async function DashboardPage({
       <div className="text-center">
         <div className="mb-6 flex justify-center">
           <Image
-            src="/logo-wilddogs.png"
+            src="/logo-rinos-wilddogs.png"
             alt="Wild Dogs"
             width={192}
             height={192}

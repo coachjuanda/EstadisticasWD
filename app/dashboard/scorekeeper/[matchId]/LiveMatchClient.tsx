@@ -189,7 +189,7 @@ export function LiveMatchClient({
     <div className="mx-auto max-w-6xl p-4">
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">
         <div className="flex justify-center">
-          <Image src="/logo-wilddogs.png" alt="Wild Dogs" width={32} height={32} />
+          <Image src="/logo-rinos-wilddogs.png" alt="Wild Dogs" width={32} height={32} />
         </div>
         <div className="mt-2 flex items-center justify-between">
           <p className="flex-1 text-center text-lg font-semibold text-neutral-900">
