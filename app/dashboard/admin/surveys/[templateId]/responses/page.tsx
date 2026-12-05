@@ -1,10 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-
-type QuestionRow = { id: string; question_text: string; sort_order: number };
-type ResponseRow = { id: string; user_id: string; submitted_at: string };
-type AnswerRow = { response_id: string; question_id: string; answer_value: unknown };
-type AthleteName = { id: string; full_name: string };
+import { loadSurveyResults } from '@/lib/reports/surveyResults';
+import { SurveySummaryCard } from './SurveySummaryCard';
 
 export default async function SurveyResponsesPage({
   params,
@@ -14,90 +11,70 @@ export default async function SurveyResponsesPage({
   const { templateId } = await params;
   const supabase = await createClient();
 
-  const { data: template } = await supabase
-    .from('survey_templates')
-    .select('id, title')
-    .eq('id', templateId)
-    .maybeSingle();
-
-  if (!template) {
+  const result = await loadSurveyResults(supabase, templateId);
+  if (!result.ok) {
     redirect('/dashboard/admin/surveys');
   }
-
-  const [{ data: questions }, { data: responses }] = await Promise.all([
-    supabase
-      .from('survey_questions')
-      .select('id, question_text, sort_order')
-      .eq('template_id', templateId)
-      .order('sort_order')
-      .returns<QuestionRow[]>(),
-    supabase
-      .from('survey_responses')
-      .select('id, user_id, submitted_at')
-      .eq('template_id', templateId)
-      .order('submitted_at', { ascending: false })
-      .returns<ResponseRow[]>(),
-  ]);
-
-  const questionList = questions ?? [];
-  const responseList = responses ?? [];
-  const responseIds = responseList.map((r) => r.id);
-  const userIds = [...new Set(responseList.map((r) => r.user_id))];
-
-  const [{ data: answers }, { data: athletes }] = await Promise.all([
-    responseIds.length > 0
-      ? supabase
-          .from('survey_answers')
-          .select('response_id, question_id, answer_value')
-          .in('response_id', responseIds)
-          .returns<AnswerRow[]>()
-      : Promise.resolve({ data: [] as AnswerRow[] }),
-    userIds.length > 0
-      ? supabase.from('athlete_profiles').select('id, full_name').in('id', userIds).returns<AthleteName[]>()
-      : Promise.resolve({ data: [] as AthleteName[] }),
-  ]);
-
-  const nameById = new Map((athletes ?? []).map((a) => [a.id, a.full_name]));
-  const answersByResponse = new Map<string, Map<string, unknown>>();
-  for (const a of answers ?? []) {
-    if (!answersByResponse.has(a.response_id)) answersByResponse.set(a.response_id, new Map());
-    answersByResponse.get(a.response_id)!.set(a.question_id, a.answer_value);
-  }
+  const { template, questions, respondents, summaries } = result.data;
 
   return (
     <div className="mx-auto max-w-3xl">
       <a href={`/dashboard/admin/surveys/${templateId}`} className="text-sm text-neutral-500 hover:underline">
         ← Volver a la encuesta
       </a>
-      <h1 className="mt-2 text-xl font-semibold text-neutral-900">
-        Respuestas — {template.title}
-      </h1>
-
-      <div className="mt-6 flex flex-col gap-4">
-        {responseList.map((r) => (
-          <div key={r.id} className="rounded-xl border border-neutral-200 p-4">
-            <p className="text-sm font-medium text-neutral-900">
-              {nameById.get(r.user_id) ?? '—'}
-            </p>
-            <p className="text-xs text-neutral-500">
-              {new Date(r.submitted_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}
-            </p>
-            <dl className="mt-2 flex flex-col gap-1">
-              {questionList.map((q) => (
-                <div key={q.id} className="text-sm">
-                  <dt className="text-neutral-500">{q.question_text}</dt>
-                  <dd className="text-neutral-900">
-                    {String(answersByResponse.get(r.id)?.get(q.id) ?? '—')}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
-        {responseList.length === 0 && (
-          <p className="text-sm text-neutral-500">Nadie ha respondido todavía.</p>
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-neutral-900">Respuestas — {template.title}</h1>
+          <p className="mt-1 text-sm text-neutral-500">
+            {respondents.length} {respondents.length === 1 ? 'persona respondió' : 'personas respondieron'}
+          </p>
+        </div>
+        {respondents.length > 0 && (
+          <a
+            href={`/api/reports/surveys/${templateId}/excel`}
+            className="rounded-lg bg-brand-blue px-3 py-2 text-sm font-medium text-white hover:bg-brand-blue-hover"
+          >
+            Descargar Excel
+          </a>
         )}
       </div>
+
+      {respondents.length === 0 ? (
+        <p className="mt-6 text-sm text-neutral-500">Nadie ha respondido todavía.</p>
+      ) : (
+        <>
+          <h2 className="mt-6 text-sm font-semibold text-neutral-700">Resumen por pregunta</h2>
+          <div className="mt-3 flex flex-col gap-3">
+            {summaries.map((item, i) => (
+              <SurveySummaryCard key={item.question.id} index={i} item={item} />
+            ))}
+          </div>
+
+          <h2 className="mt-8 text-sm font-semibold text-neutral-700">Respuestas por persona</h2>
+          <div className="mt-3 flex flex-col gap-2">
+            {respondents.map((r) => (
+              <details key={r.responseId} className="rounded-xl border border-neutral-200 bg-white p-4">
+                <summary className="cursor-pointer">
+                  <span className="text-sm font-medium text-neutral-900">{r.fullName}</span>
+                  <span className="ml-2 text-xs text-neutral-500">
+                    {new Date(r.submittedAt).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}
+                  </span>
+                </summary>
+                <dl className="mt-3 flex flex-col gap-2">
+                  {questions.map((q, i) => (
+                    <div key={q.id} className="text-sm">
+                      <dt className="text-neutral-500">
+                        {i + 1}. {q.questionText}
+                      </dt>
+                      <dd className="text-neutral-900">{String(r.answers[q.id] ?? '—')}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

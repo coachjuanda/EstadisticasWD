@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getActiveMembership } from '@/lib/auth/activeMembership';
 import type { LoadResult } from './matchBoxScore';
+import { fetchAllRows } from './fetchAllRows';
+
+export { PAGE_SIZE } from './fetchAllRows';
 
 // Loader compartido por la página /dashboard/admin/training y sus 4 rutas de
 // exportación (pdf/excel x deportistas/entrenadores) -- así el archivo
@@ -31,31 +34,9 @@ type CoachAttendanceRow = {
   } | null;
 };
 
-// PostgREST (Supabase) devuelve como máximo 1000 filas por consulta y corta
-// el resto EN SILENCIO -- sin error, los totales y porcentajes simplemente
-// salen mal. training_attendance crece ~190 filas/mes, así que este reporte
-// sin filtro de fecha pasa ese tope en pocos meses. fetchAllRows pide
-// bloques consecutivos con .range() hasta que un bloque llega incompleto.
-// La consulta debe venir con un .order() estable (por clave única) para que
-// los bloques no se solapen ni se salten filas entre una página y otra.
-export const PAGE_SIZE = 1000;
-
-async function fetchAllRows<T>(
-  buildQuery: () => {
-    range: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
-  }
-): Promise<T[]> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await buildQuery().range(from, from + PAGE_SIZE - 1);
-    if (error) throw new Error(error.message);
-    // Mismo cast que hacía .returns<T[]>() antes: el cliente no tiene tipos
-    // generados de la BD, así que infiere los joins como arreglos.
-    const page = (data ?? []) as T[];
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) return rows;
-  }
-}
+// training_attendance crece ~190 filas/mes, así que este reporte sin filtro
+// de fecha pasa el tope de 1000 filas de PostgREST en pocos meses: todas las
+// consultas van paginadas con fetchAllRows (ver lib/reports/fetchAllRows.ts).
 
 async function requireAdmin(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
