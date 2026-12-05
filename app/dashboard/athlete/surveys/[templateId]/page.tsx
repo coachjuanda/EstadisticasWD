@@ -72,7 +72,7 @@ export default async function AthleteSurveyPage({
       <div className="mx-auto max-w-xl p-6">
         <h1 className="text-xl font-semibold text-neutral-900">{template.title}</h1>
         {template.description && (
-          <p className="mt-1 text-sm text-neutral-500">{template.description}</p>
+          <p className="mt-1 whitespace-pre-line text-sm text-neutral-500">{template.description}</p>
         )}
         <p className="mt-1 text-sm text-neutral-500">Ya respondiste esta encuesta.</p>
         <div className="mt-4 flex flex-col gap-3">
@@ -96,7 +96,7 @@ export default async function AthleteSurveyPage({
     <div className="mx-auto max-w-xl p-6">
       <h1 className="text-xl font-semibold text-neutral-900">{template.title}</h1>
       {template.description && (
-        <p className="mt-1 text-sm text-neutral-500">{template.description}</p>
+        <p className="mt-1 whitespace-pre-line text-sm text-neutral-500">{template.description}</p>
       )}
 
       {error && (
