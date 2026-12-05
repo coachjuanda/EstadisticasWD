@@ -52,8 +52,8 @@ export default async function EditEvaluationPage({
         .returns<ItemRow[]>(),
       supabase.from('evaluation_scores').select('item_id, score').eq('report_id', reportId),
       supabase.from('evaluation_block_notes').select('block_id, notes').eq('report_id', reportId),
-      supabase.from('evaluation_dofa').select('sport, quadrant, subarea, notes').eq('report_id', reportId),
-      supabase.from('evaluation_goalie_dofa').select('sport, item, notes').eq('report_id', reportId),
+      supabase.from('evaluation_dofa').select('quadrant, subarea, notes').eq('report_id', reportId),
+      supabase.from('evaluation_goalie_dofa').select('item, notes').eq('report_id', reportId),
     ]);
 
   const blocks = (blocksData ?? [])
@@ -66,10 +66,10 @@ export default async function EditEvaluationPage({
   const existingScores = Object.fromEntries((scoresData ?? []).map((s) => [s.item_id, s.score]));
   const existingBlockNotes = Object.fromEntries((notesData ?? []).map((n) => [n.block_id, n.notes ?? '']));
   const existingDofa = Object.fromEntries(
-    (dofaData ?? []).map((d) => [`${d.sport}_${d.quadrant}_${d.subarea}`, d.notes ?? ''])
+    (dofaData ?? []).map((d) => [`${d.quadrant}_${d.subarea}`, d.notes ?? ''])
   );
   const existingGoalieDofa = Object.fromEntries(
-    (goalieDofaData ?? []).map((d) => [`${d.sport}_${d.item}`, d.notes ?? ''])
+    (goalieDofaData ?? []).map((d) => [d.item, d.notes ?? ''])
   );
 
   return (
