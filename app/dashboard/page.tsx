@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AthleteHomeLinks } from './athlete/AthleteViews';
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -82,32 +83,7 @@ export default async function DashboardPage({
           </div>
         )}
         {membership.role === 'deportista' && (
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link
-              href="/dashboard/athlete/evaluations"
-              className="rounded-lg bg-brand-orange px-4 py-2 text-sm font-semibold text-white hover:bg-brand-orange-hover"
-            >
-              Ver mis evaluaciones
-            </Link>
-            <Link
-              href="/dashboard/athlete/profile"
-              className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100"
-            >
-              Mi perfil
-            </Link>
-            <Link
-              href="/dashboard/athlete/matches"
-              className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100"
-            >
-              Mis partidos
-            </Link>
-            <Link
-              href="/dashboard/athlete/surveys"
-              className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100"
-            >
-              Encuestas
-            </Link>
-          </div>
+          <AthleteHomeLinks basePath="/dashboard/athlete" profileHref="/dashboard/athlete/profile" />
         )}
         <InstallAppCard />
       </div>

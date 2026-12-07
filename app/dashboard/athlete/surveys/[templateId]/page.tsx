@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { submitResponse } from '../actions';
+import { SurveyAnswersView } from '../../AthleteViews';
 
 type QuestionRow = {
   id: string;
@@ -69,26 +70,14 @@ export default async function AthleteSurveyPage({
     const answerByQuestion = new Map((answers ?? []).map((a) => [a.question_id, a.answer_value]));
 
     return (
-      <div className="mx-auto max-w-xl p-6">
-        <h1 className="text-xl font-semibold text-neutral-900">{template.title}</h1>
-        {template.description && (
-          <p className="mt-1 whitespace-pre-line text-sm text-neutral-500">{template.description}</p>
-        )}
-        <p className="mt-1 text-sm text-neutral-500">Ya respondiste esta encuesta.</p>
-        <div className="mt-4 flex flex-col gap-3">
-          {questionList.map((q) => (
-            <div key={q.id} className="rounded-xl border border-neutral-200 p-3">
-              <p className="text-sm font-medium text-neutral-900">{q.question_text}</p>
-              <p className="text-sm text-neutral-600">
-                {String(answerByQuestion.get(q.id) ?? '—')}
-              </p>
-            </div>
-          ))}
-        </div>
-        <Link href="/dashboard" className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
-          ← Volver
-        </Link>
-      </div>
+      <SurveyAnswersView
+        title={template.title}
+        description={template.description}
+        note="Ya respondiste esta encuesta."
+        questions={questionList}
+        answerByQuestion={answerByQuestion}
+        backHref="/dashboard"
+      />
     );
   }
 

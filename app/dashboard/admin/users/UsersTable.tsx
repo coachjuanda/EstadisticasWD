@@ -254,6 +254,11 @@ export function UsersTable({
                         Ver perfil
                       </a>
                     )}
+                    {p.roles.includes('deportista') && (
+                      <a href={`/dashboard/admin/view-as/${p.id}`} className="text-brand-blue hover:underline">
+                        Ver como deportista
+                      </a>
+                    )}
                     <a href={`/dashboard/admin/users?edit=${p.id}`} className="text-brand-blue hover:underline">
                       Editar
                     </a>

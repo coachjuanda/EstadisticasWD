@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { buildRadarData } from '@/lib/evaluations/radar';
+import { safeViewAsBack } from '@/lib/auth/viewAs';
 import { EvaluationRadar } from './EvaluationRadar';
 
 type BlockRow = { id: string; key: string; label: string; sort_order: number };
@@ -32,10 +33,13 @@ const GOALIE_DOFA_ITEM_LABELS: Record<string, string> = {
 
 export default async function EvaluationDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ reportId: string }>;
+  searchParams: Promise<{ back?: string }>;
 }) {
   const { reportId } = await params;
+  const backHref = safeViewAsBack((await searchParams).back) ?? '/dashboard';
   const supabase = await createClient();
 
   const {
@@ -213,7 +217,7 @@ export default async function EvaluationDetailPage({
         )}
       </section>
 
-      <Link href="/dashboard" className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
+      <Link href={backHref} className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
         ← Volver
       </Link>
     </div>

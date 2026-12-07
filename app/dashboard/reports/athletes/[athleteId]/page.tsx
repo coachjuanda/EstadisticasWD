@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { loadAthleteProfile } from '@/lib/reports/athleteProfile';
+import { safeViewAsBack } from '@/lib/auth/viewAs';
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' });
 
@@ -28,14 +29,16 @@ export default async function AthleteProfilePage({
   searchParams,
 }: {
   params: Promise<{ athleteId: string }>;
-  searchParams: Promise<{ sport?: string; tournament_id?: string; attendance_month?: string }>;
+  searchParams: Promise<{ sport?: string; tournament_id?: string; attendance_month?: string; back?: string }>;
 }) {
   const { athleteId } = await params;
   const {
     sport: sportFilter,
     tournament_id: tournamentFilter,
     attendance_month: attendanceMonthFilter,
+    back,
   } = await searchParams;
+  const backHref = safeViewAsBack(back) ?? '/dashboard';
   const supabase = await createClient();
 
   const result = await loadAthleteProfile(supabase, athleteId, tournamentFilter, attendanceMonthFilter, sportFilter);
@@ -220,7 +223,7 @@ export default async function AthleteProfilePage({
         </div>
       )}
 
-      <Link href="/dashboard" className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
+      <Link href={backHref} className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
         ← Volver
       </Link>
     </div>
