@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { AthleteProfileData } from '../athleteProfile';
+import { seasonLabel } from '@/lib/seasons';
 
 export async function buildAthleteProfileExcel(athlete: AthleteProfileData): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
@@ -8,8 +9,9 @@ export async function buildAthleteProfileExcel(athlete: AthleteProfileData): Pro
   const tournamentLabel = athlete.selectedTournamentId
     ? athlete.tournamentsPlayed.find((t) => t.id === athlete.selectedTournamentId)?.name ?? '—'
     : 'Acumulado';
+  const seasonText = athlete.selectedSeason ? `Temporada ${seasonLabel(athlete.selectedSeason)}` : 'Toda la historia';
   const scopeLabel = athlete.selectedSportLabel
-    ? `${athlete.selectedSportLabel} · ${tournamentLabel}`
+    ? `${athlete.selectedSportLabel} · ${seasonText} · ${tournamentLabel}`
     : 'Sin actividad registrada';
 
   const sheet = workbook.addWorksheet('Perfil');

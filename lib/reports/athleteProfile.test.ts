@@ -168,6 +168,29 @@ describe('loadAthleteProfile: asistencia a entrenamientos', () => {
     expect(res.data.recentTrainingSessions).toHaveLength(5);
   });
 
+  it('con temporada filtra stats (por inicio del torneo), nóminas y asistencia', async () => {
+    const base = db();
+    const starts: Record<string, string> = { t1: '2026-08-01', t3: '2026-06-01', t2: '2026-10-01' };
+    const withDates = base.match_player_stats.map((r) => {
+      const row = r as { matches: { tournament_id: string } };
+      return { ...r, matches: { ...row.matches, tournaments: { name: row.matches.tournament_id, start_date: starts[row.matches.tournament_id] } } };
+    });
+    const { client } = createFakeSupabase({ ...base, match_player_stats: withDates });
+
+    const s2 = await loadAthleteProfile(client, 'p1', undefined, undefined, 'hockey_linea', '2026-2');
+    if (!s2.ok) throw new Error('debía cargar');
+    expect(s2.data.statCards.find((c) => c.key === 'goals')?.value).toBe(2); // solo t1
+    expect(s2.data.teamMemberships.map((m) => m.tournamentId).sort()).toEqual(['t1', 't2']);
+    expect(s2.data.attendanceTotal).toBe(12);
+    expect(s2.data.seasonsWithData.sort()).toEqual(['2026-1', '2026-2']);
+
+    const s1 = await loadAthleteProfile(client, 'p1', undefined, undefined, 'hockey_linea', '2026-1');
+    if (!s1.ok) throw new Error('debía cargar');
+    expect(s1.data.statCards.find((c) => c.key === 'goals')?.value).toBe(1); // solo t3
+    expect(s1.data.attendanceTotal).toBe(0);
+    expect(s1.data.attendancePct).toBeNull();
+  });
+
   it('sin entrenamientos el % queda vacío (no 0%)', async () => {
     const base = db();
     const { client } = createFakeSupabase({ ...base, training_attendance: [] });

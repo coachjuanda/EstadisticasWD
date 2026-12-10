@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { groupMatchesByTournament, indexOfMostRecentGroup } from '@/lib/matches/groupByTournament';
 import { TournamentGroupAccordion } from '../TournamentGroupAccordion';
+import { SeasonPicker } from '../SeasonPicker';
+import { currentSeason, matchSeason, seasonOf, seasonOptions } from '@/lib/seasons';
 
 // Vistas del deportista compartidas por dos rutas:
 //   - /dashboard/athlete/*                    el deportista viendo lo suyo
@@ -10,6 +12,11 @@ import { TournamentGroupAccordion } from '../TournamentGroupAccordion';
 // Reciben el athleteId explícito en vez de sacarlo de la sesión, así ambas
 // rutas muestran exactamente lo mismo. RLS deja al admin leer todo esto
 // dentro de su club, y al deportista solo lo suyo.
+//
+// Temporadas: lo jugado, las evaluaciones y las encuestas se muestran de
+// una temporada (semestre) a la vez -- la actual por defecto -- con un
+// selector para ver las anteriores. `season` siempre llega resuelto
+// (resolveSeason) y seasonHref arma el link a otra temporada.
 
 // --- Partidos ---------------------------------------------------------------
 
@@ -21,7 +28,7 @@ type MatchInfo = {
   status: string;
   tournament_id: string;
   teams: { name: string } | null;
-  tournaments: { name: string } | null;
+  tournaments: { name: string; start_date?: string | null } | null;
 };
 
 type StatsRow = { match_id: string; matches: MatchInfo | null };
@@ -55,7 +62,17 @@ function MatchCard({ m }: { m: MatchInfo }) {
   );
 }
 
-export async function AthleteMatchesView({ athleteId, backHref }: { athleteId: string; backHref: string }) {
+export async function AthleteMatchesView({
+  athleteId,
+  backHref,
+  season,
+  seasonHref,
+}: {
+  athleteId: string;
+  backHref: string;
+  season: string;
+  seasonHref: (season: string) => string;
+}) {
   const supabase = await createClient();
 
   // "Próximos" sale de matches directo (vía los equipos del deportista, por
@@ -86,7 +103,7 @@ export async function AthleteMatchesView({ athleteId, backHref }: { athleteId: s
     supabase
       .from('match_player_stats')
       .select(
-        'match_id, matches(id, scheduled_at, location, away_team_name, status, tournament_id, teams(name), tournaments(name))'
+        'match_id, matches(id, scheduled_at, location, away_team_name, status, tournament_id, teams(name), tournaments(name, start_date))'
       )
       .eq('athlete_id', athleteId)
       .eq('participated', true)
@@ -94,9 +111,13 @@ export async function AthleteMatchesView({ athleteId, backHref }: { athleteId: s
   ]);
 
   const upcomingList = upcomingRows ?? [];
-  const playedList = (playedRows ?? [])
-    .map((r) => r.matches)
-    .filter((m): m is NonNullable<typeof m> => m !== null)
+  // Jugados: solo los de la temporada elegida (por inicio del torneo).
+  const allPlayed = (playedRows ?? []).map((r) => r.matches).filter((m): m is NonNullable<typeof m> => m !== null);
+  const playedSeasonOf = (m: MatchInfo) =>
+    matchSeason({ scheduled_at: m.scheduled_at, tournamentStart: m.tournaments?.start_date });
+  const playedSeasons = seasonOptions(allPlayed.map(playedSeasonOf).filter((x): x is string => !!x));
+  const playedList = allPlayed
+    .filter((m) => playedSeasonOf(m) === season)
     .sort((a, b) => new Date(b.scheduled_at).getTime() - new Date(a.scheduled_at).getTime());
 
   const upcomingGroups = groupMatchesByTournament(upcomingList);
@@ -128,7 +149,8 @@ export async function AthleteMatchesView({ athleteId, backHref }: { athleteId: s
       </div>
 
       <h2 className="mt-8 text-sm font-semibold text-neutral-700">Jugados</h2>
-      <div className="mt-2 flex flex-col gap-3">
+      <SeasonPicker options={playedSeasons} selected={season} hrefFor={seasonHref} />
+      <div className="mt-3 flex flex-col gap-3">
         {playedGroups.map((group, idx) => (
           <TournamentGroupAccordion
             key={group.tournamentId}
@@ -141,7 +163,9 @@ export async function AthleteMatchesView({ athleteId, backHref }: { athleteId: s
             ))}
           </TournamentGroupAccordion>
         ))}
-        {playedList.length === 0 && <p className="text-sm text-neutral-500">Todavía no tienes partidos jugados.</p>}
+        {playedList.length === 0 && (
+          <p className="text-sm text-neutral-500">No tienes partidos jugados en esta temporada.</p>
+        )}
       </div>
 
       <Link href={backHref} className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
@@ -165,10 +189,14 @@ export async function AthleteEvaluationsView({
   athleteId,
   backHref,
   reportHref,
+  season,
+  seasonHref,
 }: {
   athleteId: string;
   backHref: string;
   reportHref: (reportId: string) => string;
+  season: string;
+  seasonHref: (season: string) => string;
 }) {
   const supabase = await createClient();
 
@@ -179,7 +207,9 @@ export async function AthleteEvaluationsView({
     .order('report_date', { ascending: false })
     .returns<ReportRow[]>();
 
-  const reportList = reports ?? [];
+  const allReports = reports ?? [];
+  const reportSeasons = seasonOptions(allReports.map((r) => seasonOf(r.report_date)));
+  const reportList = allReports.filter((r) => seasonOf(r.report_date) === season);
 
   // profiles no se puede leer completo salvo que seas tú mismo o admin --
   // coach_names es la vista reducida (solo id + nombre) para mostrar quién
@@ -194,6 +224,7 @@ export async function AthleteEvaluationsView({
   return (
     <div className="mx-auto max-w-2xl p-6">
       <h1 className="text-xl font-semibold text-neutral-900">Mis evaluaciones</h1>
+      <SeasonPicker options={reportSeasons} selected={season} hrefFor={seasonHref} />
 
       <div className="mt-6 flex flex-col gap-3">
         {reportList.map((r) => (
@@ -213,7 +244,7 @@ export async function AthleteEvaluationsView({
           </a>
         ))}
         {reportList.length === 0 && (
-          <p className="text-sm text-neutral-500">Todavía no tienes evaluaciones registradas.</p>
+          <p className="text-sm text-neutral-500">No tienes evaluaciones en esta temporada.</p>
         )}
       </div>
 
@@ -233,28 +264,46 @@ const TARGET_LABELS: Record<string, string> = {
   padre: 'Padres',
 };
 
+// Cada encuesta se responde una vez por temporada: el estado
+// (Pendiente/Respondida) es el de la temporada elegida. En una temporada
+// pasada sin respuesta dice "No respondida" -- ya no se puede responder.
 export async function AthleteSurveysView({
   athleteId,
   backHref,
   surveyHref,
+  season,
+  seasonHref,
 }: {
   athleteId: string;
   backHref: string;
   surveyHref: (templateId: string) => string;
+  season: string;
+  seasonHref: (season: string) => string;
 }) {
   const supabase = await createClient();
 
   const [{ data: templates }, { data: responses }] = await Promise.all([
     supabase.from('survey_templates').select('id, title, target').returns<TemplateRow[]>(),
-    supabase.from('survey_responses').select('template_id').eq('user_id', athleteId),
+    supabase
+      .from('survey_responses')
+      .select('template_id, season')
+      .eq('user_id', athleteId)
+      .returns<{ template_id: string; season: string }[]>(),
   ]);
 
-  const answeredIds = new Set((responses ?? []).map((r) => r.template_id));
+  const responseList = responses ?? [];
+  const answeredIds = new Set(responseList.filter((r) => r.season === season).map((r) => r.template_id));
+  const isCurrent = season === currentSeason();
   const templateList = templates ?? [];
 
   return (
     <div className="mx-auto max-w-2xl p-6">
       <h1 className="text-xl font-semibold text-neutral-900">Encuestas</h1>
+      <SeasonPicker
+        options={seasonOptions(responseList.map((r) => r.season))}
+        selected={season}
+        hrefFor={seasonHref}
+      />
 
       <div className="mt-6 flex flex-col gap-3">
         {templateList.map((t) => {
@@ -273,10 +322,12 @@ export async function AthleteSurveysView({
                 className={
                   answered
                     ? 'rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700'
-                    : 'rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700'
+                    : isCurrent
+                      ? 'rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700'
+                      : 'rounded-full bg-neutral-200 px-2 py-0.5 text-xs text-neutral-600'
                 }
               >
-                {answered ? 'Respondida' : 'Pendiente'}
+                {answered ? 'Respondida' : isCurrent ? 'Pendiente' : 'No respondida'}
               </span>
             </a>
           );

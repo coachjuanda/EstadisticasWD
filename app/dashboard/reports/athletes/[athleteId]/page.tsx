@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { loadAthleteProfile } from '@/lib/reports/athleteProfile';
 import { safeViewAsBack } from '@/lib/auth/viewAs';
+import { ALL_SEASONS, SEASON_PARAM, resolveSeason, seasonLabel, seasonOptions } from '@/lib/seasons';
+import { SeasonPicker } from '../../../SeasonPicker';
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' });
 
@@ -13,13 +15,22 @@ function monthLabel(month: string) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-// Arma el query string preservando el deporte activo -- así cambiar de
-// torneo o de mes de asistencia nunca hace "saltar" de deporte por accidente.
-function buildAthleteQuery(params: { sport?: string | null; tournament_id?: string | null; attendance_month?: string | null }) {
+// Arma el query string preservando el deporte activo, la temporada y el
+// "volver" -- así cambiar de torneo o de mes de asistencia nunca hace
+// "saltar" de deporte o de temporada por accidente.
+function buildAthleteQuery(params: {
+  season?: string | null;
+  back?: string | null;
+  sport?: string | null;
+  tournament_id?: string | null;
+  attendance_month?: string | null;
+}) {
   const qs = new URLSearchParams();
+  if (params.season) qs.set(SEASON_PARAM, params.season);
   if (params.sport) qs.set('sport', params.sport);
   if (params.tournament_id) qs.set('tournament_id', params.tournament_id);
   if (params.attendance_month) qs.set('attendance_month', params.attendance_month);
+  if (params.back) qs.set('back', params.back);
   const s = qs.toString();
   return s ? `?${s}` : '';
 }
@@ -29,7 +40,13 @@ export default async function AthleteProfilePage({
   searchParams,
 }: {
   params: Promise<{ athleteId: string }>;
-  searchParams: Promise<{ sport?: string; tournament_id?: string; attendance_month?: string; back?: string }>;
+  searchParams: Promise<{
+    sport?: string;
+    tournament_id?: string;
+    attendance_month?: string;
+    back?: string;
+    temporada?: string;
+  }>;
 }) {
   const { athleteId } = await params;
   const {
@@ -37,15 +54,37 @@ export default async function AthleteProfilePage({
     tournament_id: tournamentFilter,
     attendance_month: attendanceMonthFilter,
     back,
+    temporada,
   } = await searchParams;
-  const backHref = safeViewAsBack(back) ?? '/dashboard';
+  const safeBack = safeViewAsBack(back);
+  const backHref = safeBack ?? '/dashboard';
+  // Por defecto, la temporada actual; "todas" = toda la historia.
+  const season = resolveSeason(temporada, { allowAll: true });
+  const seasonParam = season ?? ALL_SEASONS;
   const supabase = await createClient();
 
-  const result = await loadAthleteProfile(supabase, athleteId, tournamentFilter, attendanceMonthFilter, sportFilter);
+  const result = await loadAthleteProfile(
+    supabase,
+    athleteId,
+    tournamentFilter,
+    attendanceMonthFilter,
+    sportFilter,
+    season
+  );
   if (!result.ok) redirect('/dashboard?error=unauthorized');
   const athlete = result.data;
+  const scopeLabel = season ? `temporada ${seasonLabel(season)}` : 'toda la historia';
 
-  const exportQuery = buildAthleteQuery({ sport: athlete.selectedSport, tournament_id: athlete.selectedTournamentId });
+  // Query base para los links de esta página: misma temporada y mismo
+  // "volver"; cada link agrega lo suyo.
+  const q = (extra: { sport?: string | null; tournament_id?: string | null; attendance_month?: string | null }) =>
+    buildAthleteQuery({ season: seasonParam, back: safeBack, ...extra });
+
+  const exportQuery = buildAthleteQuery({
+    season: seasonParam,
+    sport: athlete.selectedSport,
+    tournament_id: athlete.selectedTournamentId,
+  });
 
   return (
     <div className="mx-auto w-full max-w-2xl p-6">
@@ -76,6 +115,17 @@ export default async function AthleteProfilePage({
         )}
       </p>
 
+      <SeasonPicker
+        options={seasonOptions(athlete.seasonsWithData)}
+        selected={season}
+        allowAll
+        // Cambiar de temporada mantiene el deporte pero limpia torneo y mes,
+        // que pueden no existir en la otra temporada.
+        hrefFor={(s) =>
+          `/dashboard/reports/athletes/${athleteId}${buildAthleteQuery({ season: s, back: safeBack, sport: athlete.selectedSport })}`
+        }
+      />
+
       {/* Asistencia a entrenamientos: un solo número, independiente de las
           tabs de deporte de más abajo -- un entrenamiento convoca a toda una
           categoría sin distinguir en qué deporte compite cada deportista. */}
@@ -84,6 +134,8 @@ export default async function AthleteProfilePage({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-neutral-700">Asistencia a entrenamientos</h2>
             <form method="GET" className="flex items-end gap-2">
+              <input type="hidden" name={SEASON_PARAM} value={seasonParam} />
+              {safeBack && <input type="hidden" name="back" value={safeBack} />}
               {athlete.selectedSport && <input type="hidden" name="sport" value={athlete.selectedSport} />}
               {tournamentFilter && <input type="hidden" name="tournament_id" value={tournamentFilter} />}
               <div className="flex flex-col gap-1">
@@ -96,7 +148,7 @@ export default async function AthleteProfilePage({
                   defaultValue={athlete.selectedAttendanceMonth ?? ''}
                   className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
                 >
-                  <option value="">Acumulado (todo)</option>
+                  <option value="">{season ? 'Toda la temporada' : 'Acumulado (todo)'}</option>
                   {athlete.attendanceMonthOptions.map((m) => (
                     <option key={m} value={m}>
                       {monthLabel(m)}
@@ -128,7 +180,7 @@ export default async function AthleteProfilePage({
             <div className="mt-2 flex items-center gap-4 rounded-xl border border-neutral-200 p-4">
               <p className="text-3xl font-bold tabular-nums text-neutral-900">{athlete.attendancePct}%</p>
               <p className="text-sm text-neutral-500">
-                {athlete.attendancePresent} de {athlete.attendanceTotal} convocatorias (acumulado)
+                {athlete.attendancePresent} de {athlete.attendanceTotal} convocatorias ({scopeLabel})
               </p>
             </div>
           )}
@@ -156,7 +208,7 @@ export default async function AthleteProfilePage({
           {athlete.availableSports.map((s) => (
             <a
               key={s.sport}
-              href={`/dashboard/reports/athletes/${athleteId}${buildAthleteQuery({ sport: s.sport })}`}
+              href={`/dashboard/reports/athletes/${athleteId}${q({ sport: s.sport })}`}
               className={
                 athlete.selectedSport === s.sport
                   ? 'rounded-full bg-brand-blue px-3 py-1 font-semibold text-white'
@@ -171,15 +223,15 @@ export default async function AthleteProfilePage({
 
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
         <a
-          href={`/dashboard/reports/athletes/${athleteId}${buildAthleteQuery({ sport: athlete.selectedSport })}`}
+          href={`/dashboard/reports/athletes/${athleteId}${q({ sport: athlete.selectedSport })}`}
           className={!tournamentFilter ? 'font-semibold text-brand-blue' : 'text-neutral-500 hover:underline'}
         >
-          Acumulado
+          {season ? 'Toda la temporada' : 'Acumulado'}
         </a>
         {athlete.tournamentsPlayed.map((t) => (
           <a
             key={t.id}
-            href={`/dashboard/reports/athletes/${athleteId}${buildAthleteQuery({ sport: athlete.selectedSport, tournament_id: t.id })}`}
+            href={`/dashboard/reports/athletes/${athleteId}${q({ sport: athlete.selectedSport, tournament_id: t.id })}`}
             className={tournamentFilter === t.id ? 'font-semibold text-brand-blue' : 'text-neutral-500 hover:underline'}
           >
             {t.name}
@@ -195,7 +247,7 @@ export default async function AthleteProfilePage({
           </div>
         ))}
         {athlete.matchesInScope === 0 && (
-          <p className="col-span-full text-sm text-neutral-500">Sin partidos registrados en esta vista.</p>
+          <p className="col-span-full text-sm text-neutral-500">{season ? 'Sin partidos registrados en esta temporada.' : 'Sin partidos registrados.'}</p>
         )}
       </div>
 

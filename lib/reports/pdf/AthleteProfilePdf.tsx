@@ -1,6 +1,7 @@
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
 import { PdfHeader, PdfFooter, styles as layoutStyles } from './PdfLayout';
 import type { AthleteProfileData } from '../athleteProfile';
+import { seasonLabel } from '@/lib/seasons';
 
 const styles = StyleSheet.create({
   cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18 },
@@ -17,8 +18,9 @@ export function AthleteProfilePdf({ athlete }: { athlete: AthleteProfileData }) 
   const tournamentLabel = athlete.selectedTournamentId
     ? athlete.tournamentsPlayed.find((t) => t.id === athlete.selectedTournamentId)?.name ?? '—'
     : 'Acumulado';
+  const seasonText = athlete.selectedSeason ? `Temporada ${seasonLabel(athlete.selectedSeason)}` : 'Toda la historia';
   const scopeLabel = athlete.selectedSportLabel
-    ? `${athlete.selectedSportLabel} · ${tournamentLabel}`
+    ? `${athlete.selectedSportLabel} · ${seasonText} · ${tournamentLabel}`
     : 'Sin actividad registrada';
 
   return (

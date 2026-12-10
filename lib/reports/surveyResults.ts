@@ -55,6 +55,10 @@ export type SurveyResultsData = {
   questions: SurveyQuestion[];
   respondents: SurveyRespondent[];
   summaries: QuestionSummary[];
+  // Semestres con al menos una respuesta, y el que se está mostrando
+  // (null = todos).
+  seasonsWithData: string[];
+  selectedSeason: string | null;
 };
 
 const pct = (count: number, total: number) => (total > 0 ? Math.round((count / total) * 100) : 0);
@@ -108,7 +112,7 @@ type QuestionRow = {
   sort_order: number;
   is_active: boolean;
 };
-type ResponseRow = { id: string; user_id: string; submitted_at: string };
+type ResponseRow = { id: string; user_id: string; submitted_at: string; season?: string | null };
 type AnswerRow = { id: string; response_id: string; question_id: string; answer_value: string | number };
 type NameRow = { id: string; full_name: string };
 
@@ -118,7 +122,9 @@ const NAME_CHUNK = 150;
 export async function loadSurveyResults(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>,
-  templateId: string
+  templateId: string,
+  // Semestre "YYYY-1|2"; sin valor = todas las temporadas.
+  season?: string | null
 ): Promise<LoadResult<SurveyResultsData>> {
   const membership = await getActiveMembership(supabase);
   if (!membership || membership.role !== 'admin') return { ok: false, reason: 'unauthorized' };
@@ -130,7 +136,7 @@ export async function loadSurveyResults(
     .maybeSingle<{ id: string; title: string; target: string }>();
   if (!template) return { ok: false, reason: 'not_found' };
 
-  const [questionRows, responseRows, answerRows] = await Promise.all([
+  const [questionRows, allResponseRows, allAnswerRows] = await Promise.all([
     fetchAllRows<QuestionRow>(() =>
       supabase
         .from('survey_questions')
@@ -140,7 +146,7 @@ export async function loadSurveyResults(
         .order('id')
     ),
     fetchAllRows<ResponseRow>(() =>
-      supabase.from('survey_responses').select('id, user_id, submitted_at').eq('template_id', templateId).order('id')
+      supabase.from('survey_responses').select('id, user_id, submitted_at, season').eq('template_id', templateId).order('id')
     ),
     // Filtrar por encuesta vía el join (en vez de .in(responseIds)): sin
     // listas largas en la URL, y paginado por la clave única.
@@ -152,6 +158,13 @@ export async function loadSurveyResults(
         .order('id')
     ),
   ]);
+
+  // La temporada se filtra acá (en JS): son pocas respuestas por encuesta y
+  // así las respuestas sueltas se filtran por la misma lista.
+  const seasonsWithData = [...new Set(allResponseRows.map((r) => r.season).filter((x): x is string => !!x))];
+  const responseRows = season ? allResponseRows.filter((r) => r.season === season) : allResponseRows;
+  const responseIds = new Set(responseRows.map((r) => r.id));
+  const answerRows = season ? allAnswerRows.filter((a) => responseIds.has(a.response_id)) : allAnswerRows;
 
   const userIds = [...new Set(responseRows.map((r) => r.user_id))];
   const nameById = new Map<string, string>();
@@ -197,6 +210,13 @@ export async function loadSurveyResults(
 
   return {
     ok: true,
-    data: { template, questions, respondents, summaries: summarizeSurvey(questions, respondents) },
+    data: {
+      template,
+      questions,
+      respondents,
+      summaries: summarizeSurvey(questions, respondents),
+      seasonsWithData,
+      selectedSeason: season ?? null,
+    },
   };
 }

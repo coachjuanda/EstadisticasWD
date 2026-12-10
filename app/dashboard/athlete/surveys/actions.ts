@@ -29,6 +29,11 @@ export async function submitResponse(formData: FormData) {
     .select('id')
     .single();
 
+  // 23505 = ya hay respuesta en esta temporada (la base de datos pone la
+  // temporada y no deja repetir): se muestra lo que ya respondió.
+  if (responseError?.code === '23505') {
+    redirect(`/dashboard/athlete/surveys/${template_id}`);
+  }
   if (responseError) {
     redirect(
       `/dashboard/athlete/surveys/${template_id}?error=${encodeURIComponent(responseError.message)}`

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getActiveMembership } from '@/lib/auth/activeMembership';
 import type { LoadResult } from './matchBoxScore';
+import { matchSeason, seasonOf } from '@/lib/seasons';
 
 const POSITION_LABELS: Record<string, string> = {
   jugador_de_campo: 'Jugador de campo',
@@ -57,6 +58,10 @@ export type AthleteProfileData = {
   attendanceMonthPct: number | null;
   attendanceMonthTotal: number;
   attendanceMonthPresent: number;
+  // Temporadas (semestres) en las que hay datos de este deportista, y la
+  // que se está mostrando (null = todas).
+  seasonsWithData: string[];
+  selectedSeason: string | null;
 };
 
 export async function loadAthleteProfile(
@@ -65,7 +70,10 @@ export async function loadAthleteProfile(
   athleteId: string,
   tournamentFilter?: string,
   attendanceMonthFilter?: string,
-  sportFilter?: string
+  sportFilter?: string,
+  // Semestre "YYYY-1|2". Sin valor = toda la historia (lo usan los tests y
+  // la opción "Todas"); la página manda la temporada actual por defecto.
+  seasonFilter?: string | null
 ): Promise<LoadResult<AthleteProfileData>> {
   const {
     data: { user },
@@ -120,13 +128,27 @@ export async function loadAthleteProfile(
       }[]
     >();
 
-  const memberships = (rosterMemberships ?? []).map((m) => m.rosters).filter((r): r is NonNullable<typeof r> => r !== null);
+  const allMemberships = (rosterMemberships ?? [])
+    .map((m) => m.rosters)
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+
+  const seasonsWithData = new Set<string>();
+  const inSeason = (season: string | null) => !seasonFilter || season === seasonFilter;
+
+  // Nóminas de la temporada: una nómina es de un torneo, y el torneo
+  // pertenece al semestre en que empieza. Sin fecha de inicio se muestra
+  // siempre (no hay cómo ubicarla).
+  const memberships = allMemberships.filter((m) => {
+    const season = m.tournaments?.start_date ? seasonOf(m.tournaments.start_date) : null;
+    if (season) seasonsWithData.add(season);
+    return season === null || inSeason(season);
+  });
 
   // Deportes en los que el deportista tiene nómina, con la fecha de inicio
   // del torneo más reciente de cada uno -- decide qué deporte se muestra por
   // defecto (el de actividad más reciente) sin necesitar otra consulta.
   const sportRecency = new Map<string, string>();
-  for (const m of memberships) {
+  for (const m of allMemberships) {
     const sport = m.teams?.sport;
     if (!sport) continue;
     const start = m.tournaments?.start_date ?? '';
@@ -150,7 +172,7 @@ export async function loadAthleteProfile(
   // deporte se jugó cada fila, igual que ya usan loadTeamStats/teamSummary.
   const { data: allRows } = await supabase
     .from('match_player_stats')
-    .select('stats, team_id, teams(sport), matches!inner(tournament_id, tournaments(name))')
+    .select('stats, team_id, teams(sport), matches!inner(tournament_id, scheduled_at, tournaments(name, start_date))')
     .eq('athlete_id', athleteId)
     .eq('participated', true)
     .returns<
@@ -158,13 +180,24 @@ export async function loadAthleteProfile(
         stats: Record<string, number>;
         team_id: string;
         teams: { sport: string | null } | null;
-        matches: { tournament_id: string; tournaments: { name: string } | null };
+        matches: {
+          tournament_id: string;
+          scheduled_at?: string | null;
+          tournaments: { name: string; start_date?: string | null } | null;
+        };
       }[]
     >();
 
-  const sportRows = selectedSport
-    ? (allRows ?? []).filter((r) => r.teams?.sport === selectedSport)
-    : [];
+  const seasonRows = (allRows ?? []).filter((r) => {
+    const season = matchSeason({
+      scheduled_at: r.matches.scheduled_at,
+      tournamentStart: r.matches.tournaments?.start_date,
+    });
+    if (season) seasonsWithData.add(season);
+    return inSeason(season);
+  });
+
+  const sportRows = selectedSport ? seasonRows.filter((r) => r.teams?.sport === selectedSport) : [];
 
   const tournamentsPlayed = new Map<string, string>();
   for (const r of sportRows) {
@@ -213,8 +246,8 @@ export async function loadAthleteProfile(
     statCards.push({ key: 'save_pct', label: 'SV%', value: savePct !== null ? `${savePct}%` : '—' });
   }
 
-  // Asistencia a entrenamientos -- independiente de torneo/temporada Y de
-  // deporte (no se filtra por tournamentFilter ni por selectedSport): un
+  // Asistencia a entrenamientos -- se filtra por temporada, pero NO por
+  // torneo ni por deporte (tournamentFilter / selectedSport): un
   // entrenamiento convoca a toda una categoría sin distinguir en qué deporte
   // compite cada deportista, así que es un solo número, no uno por deporte.
   const { data: attendanceRows } = await supabase
@@ -232,7 +265,12 @@ export async function loadAthleteProfile(
       }[]
     >();
 
-  const attendance = (attendanceRows ?? []).filter((r) => r.training_sessions !== null);
+  const attendance = (attendanceRows ?? []).filter((r) => {
+    if (r.training_sessions === null) return false;
+    const season = seasonOf(r.training_sessions.scheduled_at);
+    seasonsWithData.add(season);
+    return inSeason(season);
+  });
   const attendanceTotal = attendance.length;
   const attendancePresent = attendance.filter((r) => r.present).length;
   const attendancePct = attendanceTotal > 0 ? Math.round((attendancePresent / attendanceTotal) * 100) : null;
@@ -302,6 +340,8 @@ export async function loadAthleteProfile(
       attendanceMonthPct,
       attendanceMonthTotal,
       attendanceMonthPresent,
+      seasonsWithData: [...seasonsWithData],
+      selectedSeason: seasonFilter ?? null,
     },
   };
 }

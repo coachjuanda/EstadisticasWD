@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { loadAthleteProfile } from '@/lib/reports/athleteProfile';
+import { ALL_SEASONS, SEASON_PARAM, resolveSeason } from '@/lib/seasons';
 import { buildAthleteProfileExcel } from '@/lib/reports/excel/athleteProfileExcel';
 
 export async function GET(request: Request, { params }: { params: Promise<{ athleteId: string }> }) {
@@ -7,9 +8,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ athl
   const searchParams = new URL(request.url).searchParams;
   const tournamentId = searchParams.get('tournament_id') ?? undefined;
   const sport = searchParams.get('sport') ?? undefined;
+  // Sin temporada en la URL = toda la historia (los links de la página
+  // siempre la mandan).
+  const season = resolveSeason(searchParams.get(SEASON_PARAM) ?? ALL_SEASONS, { allowAll: true });
   const supabase = await createClient();
 
-  const result = await loadAthleteProfile(supabase, athleteId, tournamentId, undefined, sport);
+  const result = await loadAthleteProfile(supabase, athleteId, tournamentId, undefined, sport, season);
   if (!result.ok) {
     return new Response('No autorizado', { status: result.reason === 'not_found' ? 404 : 403 });
   }

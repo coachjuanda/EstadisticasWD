@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { submitResponse } from '../actions';
 import { SurveyAnswersView } from '../../AthleteViews';
+import { SEASON_PARAM, currentSeason, resolveSeason, seasonLabel } from '@/lib/seasons';
 
 type QuestionRow = {
   id: string;
@@ -21,10 +22,14 @@ export default async function AthleteSurveyPage({
   searchParams,
 }: {
   params: Promise<{ templateId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; temporada?: string }>;
 }) {
   const { templateId } = await params;
-  const { error } = await searchParams;
+  const { error, temporada } = await searchParams;
+  // Se responde una vez por temporada; solo la actual acepta respuestas.
+  const season = resolveSeason(temporada)!;
+  const isCurrent = season === currentSeason();
+  const listHref = `/dashboard/athlete/surveys?${SEASON_PARAM}=${season}`;
   const supabase = await createClient();
 
   const {
@@ -59,6 +64,7 @@ export default async function AthleteSurveyPage({
     .select('id')
     .eq('template_id', templateId)
     .eq('user_id', user!.id)
+    .eq('season', season)
     .maybeSingle();
 
   if (existingResponse) {
@@ -73,11 +79,25 @@ export default async function AthleteSurveyPage({
       <SurveyAnswersView
         title={template.title}
         description={template.description}
-        note="Ya respondiste esta encuesta."
+        note={`Ya respondiste esta encuesta en la temporada ${seasonLabel(season)}.`}
         questions={questionList}
         answerByQuestion={answerByQuestion}
-        backHref="/dashboard"
+        backHref={listHref}
       />
+    );
+  }
+
+  if (!isCurrent) {
+    return (
+      <div className="mx-auto max-w-xl p-6">
+        <h1 className="text-xl font-semibold text-neutral-900">{template.title}</h1>
+        <p className="mt-2 text-sm text-neutral-500">
+          No respondiste esta encuesta en la temporada {seasonLabel(season)}.
+        </p>
+        <Link href={listHref} className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
+          ← Volver
+        </Link>
+      </div>
     );
   }
 
@@ -149,7 +169,7 @@ export default async function AthleteSurveyPage({
           Enviar respuestas
         </button>
       </form>
-      <Link href="/dashboard" className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
+      <Link href={listHref} className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
         ← Volver
       </Link>
     </div>

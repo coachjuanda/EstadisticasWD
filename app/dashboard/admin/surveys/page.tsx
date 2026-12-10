@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { createTemplate } from './actions';
+import { currentSeason } from '@/lib/seasons';
 
 type TemplateRow = {
   id: string;
@@ -7,7 +8,7 @@ type TemplateRow = {
   target: string;
   created_at: string;
   survey_questions: { id: string }[];
-  survey_responses: { id: string }[];
+  survey_responses: { id: string; season: string }[];
 };
 
 const TARGET_LABELS: Record<string, string> = {
@@ -25,11 +26,12 @@ export default async function AdminSurveysPage({
 
   const { data: templates } = await supabase
     .from('survey_templates')
-    .select('id, title, target, created_at, survey_questions(id), survey_responses(id)')
+    .select('id, title, target, created_at, survey_questions(id), survey_responses(id, season)')
     .order('created_at', { ascending: false })
     .returns<TemplateRow[]>();
 
   const templateList = templates ?? [];
+  const season = currentSeason();
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -52,7 +54,9 @@ export default async function AdminSurveysPage({
               <p className="font-medium text-neutral-900">{t.title}</p>
               <p className="text-sm text-neutral-500">
                 Dirigida a {TARGET_LABELS[t.target] ?? t.target} · {t.survey_questions.length} pregunta(s) ·{' '}
-                {t.survey_responses.length} respuesta(s)
+                {t.survey_responses.filter((r) => r.season === season).length} respuesta(s) esta temporada
+                {' · '}
+                {t.survey_responses.length} en total
               </p>
             </div>
           </a>
