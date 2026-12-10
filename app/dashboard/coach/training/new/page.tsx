@@ -55,6 +55,9 @@ export default async function NewTrainingSessionPage() {
 
   return (
     <div className="mx-auto max-w-2xl p-6">
+      <Link href="/dashboard" className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <NewTrainingSessionForm divisions={divisionOptions} coaches={coaches ?? []} />
       <Link href="/dashboard" className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
         ← Volver

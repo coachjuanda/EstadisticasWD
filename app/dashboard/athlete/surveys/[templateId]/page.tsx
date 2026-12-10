@@ -90,6 +90,9 @@ export default async function AthleteSurveyPage({
   if (!isCurrent) {
     return (
       <div className="mx-auto max-w-xl p-6">
+        <Link href={listHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+          ← Volver
+        </Link>
         <h1 className="text-xl font-semibold text-neutral-900">{template.title}</h1>
         <p className="mt-2 text-sm text-neutral-500">
           No respondiste esta encuesta en la temporada {seasonLabel(season)}.
@@ -103,6 +106,9 @@ export default async function AthleteSurveyPage({
 
   return (
     <div className="mx-auto max-w-xl p-6">
+      <Link href={listHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <h1 className="text-xl font-semibold text-neutral-900">{template.title}</h1>
       {template.description && (
         <p className="mt-1 whitespace-pre-line text-sm text-neutral-500">{template.description}</p>

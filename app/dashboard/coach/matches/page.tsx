@@ -91,6 +91,9 @@ export default async function CoachMatchesPage({
 
   return (
     <div className="mx-auto max-w-2xl p-6">
+      <Link href="/dashboard" className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <h1 className="text-xl font-semibold text-neutral-900">Mis equipos y partidos</h1>
 
       <h2 className="mt-6 text-sm font-semibold text-neutral-700">Resumen de equipo por torneo</h2>

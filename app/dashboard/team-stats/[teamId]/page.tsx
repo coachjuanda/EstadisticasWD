@@ -34,6 +34,9 @@ export default async function TeamStatsPage({
 
   return (
     <div className="mx-auto w-full max-w-5xl p-6">
+      <Link href="/dashboard" className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-neutral-900">

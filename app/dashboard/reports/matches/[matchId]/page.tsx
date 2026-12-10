@@ -30,6 +30,9 @@ export default async function MatchBoxScorePage({
 
   return (
     <div className="mx-auto w-full max-w-4xl p-6">
+      <Link href="/dashboard" className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold text-neutral-900">Box score</h1>
         <div className="flex gap-2">

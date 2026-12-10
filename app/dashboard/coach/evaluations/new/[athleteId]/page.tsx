@@ -47,6 +47,9 @@ export default async function NewEvaluationPage({
 
   return (
     <div className="mx-auto max-w-3xl p-6">
+      <Link href="/dashboard" className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <EvaluationForm
         action={createEvaluation}
         athleteName={athlete?.full_name ?? '—'}

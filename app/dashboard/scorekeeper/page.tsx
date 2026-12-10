@@ -78,6 +78,9 @@ export default async function ScorekeeperHomePage({
 
   return (
     <div className="mx-auto max-w-2xl p-6">
+      <Link href="/dashboard" className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <h1 className="text-xl font-semibold text-neutral-900">Mis partidos</h1>
 
       <MatchStatusDateFilters

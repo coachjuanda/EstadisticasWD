@@ -127,6 +127,9 @@ export async function AthleteMatchesView({
 
   return (
     <div className="mx-auto max-w-2xl p-6">
+      <Link href={backHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <h1 className="text-xl font-semibold text-neutral-900">Mis partidos</h1>
 
       <h2 className="mt-6 text-sm font-semibold text-neutral-700">Próximos</h2>
@@ -223,6 +226,9 @@ export async function AthleteEvaluationsView({
 
   return (
     <div className="mx-auto max-w-2xl p-6">
+      <Link href={backHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <h1 className="text-xl font-semibold text-neutral-900">Mis evaluaciones</h1>
       <SeasonPicker options={reportSeasons} selected={season} hrefFor={seasonHref} />
 
@@ -298,6 +304,9 @@ export async function AthleteSurveysView({
 
   return (
     <div className="mx-auto max-w-2xl p-6">
+      <Link href={backHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <h1 className="text-xl font-semibold text-neutral-900">Encuestas</h1>
       <SeasonPicker
         options={seasonOptions(responseList.map((r) => r.season))}
@@ -361,6 +370,9 @@ export function SurveyAnswersView({
 }) {
   return (
     <div className="mx-auto max-w-xl p-6">
+      <Link href={backHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <h1 className="text-xl font-semibold text-neutral-900">{title}</h1>
       {description && <p className="mt-1 whitespace-pre-line text-sm text-neutral-500">{description}</p>}
       <p className="mt-1 text-sm text-neutral-500">{note}</p>

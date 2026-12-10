@@ -74,6 +74,9 @@ export default async function EditEvaluationPage({
 
   return (
     <div className="mx-auto max-w-3xl p-6">
+      <Link href="/dashboard" className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <EvaluationForm
         action={updateEvaluation}
         athleteName={report.athlete_profiles?.full_name ?? '—'}

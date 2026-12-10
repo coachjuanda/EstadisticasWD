@@ -88,6 +88,9 @@ export default async function AthleteProfilePage({
 
   return (
     <div className="mx-auto w-full max-w-2xl p-6">
+      <Link href={backHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold text-neutral-900">{athlete.fullName}</h1>
         <div className="flex gap-2">

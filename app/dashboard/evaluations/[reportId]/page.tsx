@@ -123,6 +123,9 @@ export default async function EvaluationDetailPage({
 
   return (
     <div className="mx-auto w-full max-w-3xl p-6">
+      <Link href={backHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+        ← Volver
+      </Link>
       <h1 className="text-xl font-semibold text-neutral-900">
         Evaluación técnica — {report.athlete_profiles?.full_name ?? '—'}
       </h1>

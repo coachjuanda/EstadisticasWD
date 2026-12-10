@@ -38,6 +38,9 @@ export default async function ViewAsSurveyPage({
   if (!response) {
     return (
       <div className="mx-auto max-w-xl p-6">
+        <Link href={backHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
+          ← Volver
+        </Link>
         <h1 className="text-xl font-semibold text-neutral-900">{template.title}</h1>
         <p className="mt-2 text-sm text-neutral-500">Esta persona no ha respondido esta encuesta en la temporada {seasonLabel(season)}.</p>
         <Link href={backHref} className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
