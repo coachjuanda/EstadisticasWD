@@ -20,17 +20,27 @@ export async function createEvaluation(formData: FormData) {
 
   const athlete_id = formData.get('athlete_id') as string;
   const division_id = formData.get('division_id') as string;
+  const new_report_id = formData.get('new_report_id') as string;
 
   if (!athlete_id || !division_id) {
     redirect(`${BASE_PATH}?error=${encodeURIComponent('Falta el deportista o la división.')}`);
   }
+  if (!new_report_id) {
+    redirect(`${BASE_PATH}?error=${encodeURIComponent('Falta el identificador de la evaluación. Abre el formulario de nuevo.')}`);
+  }
 
   const { data: report, error: reportError } = await supabase
     .from('evaluation_reports')
-    .insert({ athlete_id, coach_id: coachId, division_id })
+    .insert({ id: new_report_id, athlete_id, coach_id: coachId, division_id })
     .select('id')
     .single();
 
+  // 23505 = llave primaria repetida: este mismo formulario ya se guardó (doble
+  // clic, o volver atrás y guardar otra vez). No se crea otro reporte; se
+  // muestra el que ya existe con un aviso.
+  if (reportError?.code === '23505') {
+    redirect(`/dashboard/evaluations/${new_report_id}?ya_guardada=1`);
+  }
   if (reportError) {
     redirect(`${BASE_PATH}?error=${encodeURIComponent(reportError.message)}`);
   }

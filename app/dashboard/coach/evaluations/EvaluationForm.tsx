@@ -1,3 +1,5 @@
+import { SubmitButton } from '../../SubmitButton';
+
 type Item = { id: string; key: string; label: string; sort_order: number };
 type Block = { id: string; key: string; label: string; sort_order: number; items: Item[] };
 
@@ -172,12 +174,10 @@ export function EvaluationForm({
         )}
       </section>
 
-      <button
-        type="submit"
+      <SubmitButton
+        label={submitLabel}
         className="w-fit rounded-lg bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:bg-brand-blue-hover"
-      >
-        {submitLabel}
-      </button>
+      />
     </form>
   );
 }

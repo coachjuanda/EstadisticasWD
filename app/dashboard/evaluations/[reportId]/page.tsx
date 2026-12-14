@@ -36,10 +36,11 @@ export default async function EvaluationDetailPage({
   searchParams,
 }: {
   params: Promise<{ reportId: string }>;
-  searchParams: Promise<{ back?: string }>;
+  searchParams: Promise<{ back?: string; ya_guardada?: string }>;
 }) {
   const { reportId } = await params;
-  const backHref = safeViewAsBack((await searchParams).back) ?? '/dashboard';
+  const { back, ya_guardada } = await searchParams;
+  const backHref = safeViewAsBack(back) ?? '/dashboard';
   const supabase = await createClient();
 
   const {
@@ -126,6 +127,12 @@ export default async function EvaluationDetailPage({
       <Link href={backHref} className="mb-4 inline-block text-sm text-neutral-500 hover:underline">
         ← Volver
       </Link>
+      {ya_guardada && (
+        <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Esta evaluación ya estaba guardada, así que no se creó otra. Si querías cambiar algo, ábrela con
+          &ldquo;Ver última&rdquo; en la lista de evaluaciones.
+        </p>
+      )}
       <h1 className="text-xl font-semibold text-neutral-900">
         Evaluación técnica — {report.athlete_profiles?.full_name ?? '—'}
       </h1>

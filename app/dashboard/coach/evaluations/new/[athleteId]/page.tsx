@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { createEvaluation } from '../../actions';
@@ -55,7 +56,13 @@ export default async function NewEvaluationPage({
         athleteName={athlete?.full_name ?? '—'}
         blocks={blocks}
         isGoalie={isGoalie}
-        hiddenFields={{ athlete_id: athleteId, division_id: division_id ?? '' }}
+        // new_report_id: el id del reporte se decide al abrir el formulario, así
+        // dos envíos del mismo formulario chocan en la llave primaria.
+        hiddenFields={{
+          athlete_id: athleteId,
+          division_id: division_id ?? '',
+          new_report_id: randomUUID(),
+        }}
         submitLabel="Guardar evaluación"
       />
       <Link href="/dashboard" className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
