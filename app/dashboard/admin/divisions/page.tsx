@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { createDivision, updateDivision, deleteDivision } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 const SPORT_LABELS: Record<string, string> = {
   hockey_linea: 'Hockey en línea',
@@ -58,12 +59,12 @@ export default async function DivisionsPage({
                       <option value="hockey_linea">Hockey en línea</option>
                       <option value="hockey_hielo">Hockey en hielo</option>
                     </select>
-                    <button
-                      type="submit"
+                    <SubmitButton
+                      pendingLabel="Guardando..."
                       className="rounded-lg bg-brand-blue px-3 py-1 text-white hover:bg-brand-blue-hover"
                     >
                       Guardar
-                    </button>
+                    </SubmitButton>
                     <a href="/dashboard/admin/divisions" className="text-neutral-500 hover:underline">
                       Cancelar
                     </a>
@@ -83,9 +84,9 @@ export default async function DivisionsPage({
                   </a>
                   <form action={deleteDivision} className="inline">
                     <input type="hidden" name="id" value={division.id} />
-                    <button type="submit" className="text-red-600 hover:underline">
+                    <SubmitButton pendingLabel="Eliminando..." className="text-red-600 hover:underline">
                       Eliminar
-                    </button>
+                    </SubmitButton>
                   </form>
                 </td>
               </tr>
@@ -132,12 +133,12 @@ export default async function DivisionsPage({
             <option value="hockey_hielo">Hockey en hielo</option>
           </select>
         </div>
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Creando..."
           className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
         >
           Crear
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );

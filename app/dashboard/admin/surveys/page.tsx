@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createTemplate } from './actions';
 import { currentSeason } from '@/lib/seasons';
+import { SubmitButton } from '../../SubmitButton';
 
 type TemplateRow = {
   id: string;
@@ -108,12 +109,12 @@ export default async function AdminSurveysPage({
             className="w-full rounded-lg border border-neutral-300 px-2 py-1 text-sm"
           />
         </div>
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Creando..."
           className="w-fit rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
         >
           Crear y agregar preguntas
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );

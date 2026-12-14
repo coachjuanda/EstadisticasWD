@@ -10,6 +10,7 @@ import {
   updateQuestion,
   updateTemplate,
 } from '../actions';
+import { SubmitButton } from '../../../SubmitButton';
 
 type QuestionRow = {
   id: string;
@@ -131,12 +132,12 @@ export default async function ManageSurveyPage({
               className="w-full rounded-lg border border-neutral-300 px-2 py-1 text-sm"
             />
           </div>
-          <button
-            type="submit"
+          <SubmitButton
+            pendingLabel="Guardando..."
             className="w-fit rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
           >
             Guardar detalles
-          </button>
+          </SubmitButton>
         </form>
       </details>
 
@@ -179,45 +180,42 @@ export default async function ManageSurveyPage({
                     <input type="hidden" name="id" value={q.id} />
                     <input type="hidden" name="template_id" value={templateId} />
                     <input type="hidden" name="direction" value="up" />
-                    <button
-                      type="submit"
+                    <SubmitButton
                       disabled={idx === 0}
                       className="rounded-lg border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100 disabled:opacity-30"
                     >
                       ↑
-                    </button>
+                    </SubmitButton>
                   </form>
                   <form action={moveQuestion}>
                     <input type="hidden" name="id" value={q.id} />
                     <input type="hidden" name="template_id" value={templateId} />
                     <input type="hidden" name="direction" value="down" />
-                    <button
-                      type="submit"
+                    <SubmitButton
                       disabled={idx === questionList.length - 1}
                       className="rounded-lg border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100 disabled:opacity-30"
                     >
                       ↓
-                    </button>
+                    </SubmitButton>
                   </form>
                   {hasAnswers ? (
                     <form action={toggleQuestionActive}>
                       <input type="hidden" name="id" value={q.id} />
                       <input type="hidden" name="template_id" value={templateId} />
                       <input type="hidden" name="next" value={(!q.is_active).toString()} />
-                      <button
-                        type="submit"
+                      <SubmitButton
                         className="rounded-lg border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100"
                       >
                         {q.is_active ? 'Desactivar' : 'Activar'}
-                      </button>
+                      </SubmitButton>
                     </form>
                   ) : (
                     <form action={deleteQuestion}>
                       <input type="hidden" name="id" value={q.id} />
                       <input type="hidden" name="template_id" value={templateId} />
-                      <button type="submit" className="text-sm text-red-600 hover:underline">
+                      <SubmitButton pendingLabel="Eliminando..." className="text-sm text-red-600 hover:underline">
                         Eliminar
-                      </button>
+                      </SubmitButton>
                     </form>
                   )}
                 </div>
@@ -301,12 +299,12 @@ export default async function ManageSurveyPage({
                     <input type="checkbox" name="is_required" defaultChecked={q.is_required} className="h-4 w-4" />
                     Obligatoria
                   </label>
-                  <button
-                    type="submit"
+                  <SubmitButton
+                    pendingLabel="Guardando..."
                     className="w-fit rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
                   >
                     Guardar cambios
-                  </button>
+                  </SubmitButton>
                 </form>
               </details>
             </div>
@@ -393,12 +391,12 @@ export default async function ManageSurveyPage({
           <input type="checkbox" name="is_required" defaultChecked className="h-4 w-4" />
           Obligatoria
         </label>
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Agregando..."
           className="w-fit rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
         >
           Agregar pregunta
-        </button>
+        </SubmitButton>
       </form>
 
       <div className="mt-6 flex items-center justify-between">
@@ -410,9 +408,9 @@ export default async function ManageSurveyPage({
         </a>
         <form action={deleteTemplate}>
           <input type="hidden" name="id" value={templateId} />
-          <button type="submit" className="text-sm text-red-600 hover:underline">
+          <SubmitButton pendingLabel="Eliminando..." className="text-sm text-red-600 hover:underline">
             Eliminar encuesta completa
-          </button>
+          </SubmitButton>
         </form>
       </div>
     </div>

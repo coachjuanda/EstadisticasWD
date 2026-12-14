@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { addRosterPlayers } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 type Athlete = { id: string; full_name: string; cedula: string; suggestedJersey: number | null };
 
@@ -90,13 +91,13 @@ export function AddRosterPlayersForm({ rosterId, athletes }: { rosterId: string;
         )}
       </div>
 
-      <button
-        type="submit"
+      <SubmitButton
+        pendingLabel="Agregando..."
         disabled={selectedIds.length === 0}
         className="w-fit rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover disabled:opacity-50"
       >
         Agregar {selectedIds.length > 0 ? `${selectedIds.length} ` : ''}deportista{selectedIds.length === 1 ? '' : 's'}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

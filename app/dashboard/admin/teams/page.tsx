@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { createTeam, updateTeam, deleteTeam } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 type TeamRow = {
   id: string;
@@ -80,12 +81,12 @@ export default async function TeamsPage({
                           </option>
                         ))}
                       </select>
-                      <button
-                        type="submit"
+                      <SubmitButton
+                        pendingLabel="Guardando..."
                         className="rounded-lg bg-brand-blue px-3 py-1 text-white hover:bg-brand-blue-hover"
                       >
                         Guardar
-                      </button>
+                      </SubmitButton>
                       <a href="/dashboard/admin/teams" className="text-neutral-500 hover:underline">
                         Cancelar
                       </a>
@@ -108,9 +109,9 @@ export default async function TeamsPage({
                     </a>
                     <form action={deleteTeam} className="inline">
                       <input type="hidden" name="id" value={team.id} />
-                      <button type="submit" className="text-red-600 hover:underline">
+                      <SubmitButton pendingLabel="Eliminando..." className="text-red-600 hover:underline">
                         Eliminar
-                      </button>
+                      </SubmitButton>
                     </form>
                   </td>
                 </tr>
@@ -161,13 +162,13 @@ export default async function TeamsPage({
             ))}
           </select>
         </div>
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Creando..."
           disabled={!hasDivisions}
           className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover disabled:opacity-50"
         >
           Crear
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );

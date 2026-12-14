@@ -1,6 +1,7 @@
 'use client';
 
 import { deleteUserAction } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 export function DeleteUserButton({ userId, userName }: { userId: string; userName: string }) {
   return (
@@ -14,9 +15,9 @@ export function DeleteUserButton({ userId, userName }: { userId: string; userNam
       className="inline"
     >
       <input type="hidden" name="id" value={userId} />
-      <button type="submit" className="text-xs text-red-600 hover:underline">
+      <SubmitButton pendingLabel="Eliminando..." className="text-xs text-red-600 hover:underline">
         Eliminar
-      </button>
+      </SubmitButton>
     </form>
   );
 }

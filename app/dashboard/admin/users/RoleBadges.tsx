@@ -1,6 +1,7 @@
 'use client';
 
 import { removeRoleAction } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Administrador',
@@ -33,13 +34,12 @@ export function RoleBadges({ personId, roles }: { personId: string; roles: strin
             <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700">
               {label}
               {roles.length > 1 && (
-                <button
-                  type="submit"
+                <SubmitButton
                   title={`Quitar rol ${label}`}
                   className="text-neutral-400 hover:text-red-600"
                 >
                   ×
-                </button>
+                </SubmitButton>
               )}
             </span>
           </form>

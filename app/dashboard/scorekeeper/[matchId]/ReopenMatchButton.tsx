@@ -1,6 +1,7 @@
 'use client';
 
 import { reopenMatch } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 const DEFAULT_BUTTON_CLASS =
   'mt-3 inline-block w-full rounded-lg border border-brand-blue px-4 py-2 text-sm font-semibold text-brand-blue hover:bg-brand-blue/5';
@@ -31,9 +32,9 @@ export function ReopenMatchButton({
       }}
     >
       <input type="hidden" name="match_id" value={matchId} />
-      <button type="submit" className={buttonClassName}>
+      <SubmitButton pendingLabel="Reabriendo..." className={buttonClassName}>
         Reabrir partido
-      </button>
+      </SubmitButton>
     </form>
   );
 }

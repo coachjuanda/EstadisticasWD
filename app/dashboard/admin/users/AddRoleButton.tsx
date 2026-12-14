@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { addRoleAction } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 const ALL_ROLES = ['admin', 'coach', 'scorekeeper', 'deportista'] as const;
 
@@ -46,12 +47,12 @@ export function AddRoleButton({ personId, existingRoles }: { personId: string; e
         ))}
       </select>
       <div className="flex gap-2">
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Agregando..."
           className="rounded bg-brand-blue px-2 py-1 text-xs font-semibold text-white hover:bg-brand-blue-hover"
         >
           Agregar
-        </button>
+        </SubmitButton>
         <button type="button" onClick={() => setOpen(false)} className="text-xs text-neutral-500 hover:underline">
           Cancelar
         </button>

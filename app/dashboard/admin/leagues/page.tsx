@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { createLeague, updateLeague, deleteLeague } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 export default async function LeaguesPage({
   searchParams,
@@ -41,12 +42,12 @@ export default async function LeaguesPage({
                       required
                       className="rounded-lg border border-neutral-300 px-2 py-1"
                     />
-                    <button
-                      type="submit"
+                    <SubmitButton
+                      pendingLabel="Guardando..."
                       className="rounded-lg bg-brand-blue px-3 py-1 text-white hover:bg-brand-blue-hover"
                     >
                       Guardar
-                    </button>
+                    </SubmitButton>
                     <a href="/dashboard/admin/leagues" className="text-neutral-500 hover:underline">
                       Cancelar
                     </a>
@@ -65,9 +66,9 @@ export default async function LeaguesPage({
                   </a>
                   <form action={deleteLeague} className="inline">
                     <input type="hidden" name="id" value={league.id} />
-                    <button type="submit" className="text-red-600 hover:underline">
+                    <SubmitButton pendingLabel="Eliminando..." className="text-red-600 hover:underline">
                       Eliminar
-                    </button>
+                    </SubmitButton>
                   </form>
                 </td>
               </tr>
@@ -97,12 +98,12 @@ export default async function LeaguesPage({
             className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
           />
         </div>
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Creando..."
           className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
         >
           Crear
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );

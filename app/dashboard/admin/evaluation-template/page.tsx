@@ -9,6 +9,7 @@ import {
   updateBlock,
   updateItem,
 } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 type BlockRow = {
   id: string;
@@ -104,34 +105,31 @@ export default async function EvaluationTemplatePage({
                 <form action={moveBlock}>
                   <input type="hidden" name="id" value={block.id} />
                   <input type="hidden" name="direction" value="up" />
-                  <button
-                    type="submit"
+                  <SubmitButton
                     disabled={block.isFirst}
                     className="rounded-lg border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100 disabled:opacity-30"
                   >
                     ↑
-                  </button>
+                  </SubmitButton>
                 </form>
                 <form action={moveBlock}>
                   <input type="hidden" name="id" value={block.id} />
                   <input type="hidden" name="direction" value="down" />
-                  <button
-                    type="submit"
+                  <SubmitButton
                     disabled={block.isLast}
                     className="rounded-lg border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100 disabled:opacity-30"
                   >
                     ↓
-                  </button>
+                  </SubmitButton>
                 </form>
                 <form action={toggleBlockActive}>
                   <input type="hidden" name="id" value={block.id} />
                   <input type="hidden" name="next" value={(!block.is_active).toString()} />
-                  <button
-                    type="submit"
+                  <SubmitButton
                     className="rounded-lg border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-100"
                   >
                     {block.is_active ? 'Desactivar' : 'Activar'}
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             </div>
@@ -165,12 +163,12 @@ export default async function EvaluationTemplatePage({
                     ))}
                   </select>
                 </div>
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingLabel="Guardando..."
                   className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
                 >
                   Guardar
-                </button>
+                </SubmitButton>
               </form>
             </details>
 
@@ -191,25 +189,23 @@ export default async function EvaluationTemplatePage({
                       <input type="hidden" name="id" value={item.id} />
                       <input type="hidden" name="block_id" value={block.id} />
                       <input type="hidden" name="direction" value="up" />
-                      <button
-                        type="submit"
+                      <SubmitButton
                         disabled={idx === 0}
                         className="rounded-lg border border-neutral-300 px-2 py-0.5 text-xs hover:bg-neutral-100 disabled:opacity-30"
                       >
                         ↑
-                      </button>
+                      </SubmitButton>
                     </form>
                     <form action={moveItem}>
                       <input type="hidden" name="id" value={item.id} />
                       <input type="hidden" name="block_id" value={block.id} />
                       <input type="hidden" name="direction" value="down" />
-                      <button
-                        type="submit"
+                      <SubmitButton
                         disabled={idx === arr.length - 1}
                         className="rounded-lg border border-neutral-300 px-2 py-0.5 text-xs hover:bg-neutral-100 disabled:opacity-30"
                       >
                         ↓
-                      </button>
+                      </SubmitButton>
                     </form>
                     <details className="inline-block">
                       <summary className="cursor-pointer list-none rounded-lg border border-neutral-300 px-2 py-0.5 text-xs hover:bg-neutral-100">
@@ -223,23 +219,22 @@ export default async function EvaluationTemplatePage({
                           required
                           className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
                         />
-                        <button
-                          type="submit"
+                        <SubmitButton
+                          pendingLabel="Guardando..."
                           className="rounded-lg bg-brand-blue px-2 py-1 text-xs font-semibold text-white hover:bg-brand-blue-hover"
                         >
                           Guardar
-                        </button>
+                        </SubmitButton>
                       </form>
                     </details>
                     <form action={toggleItemActive}>
                       <input type="hidden" name="id" value={item.id} />
                       <input type="hidden" name="next" value={(!item.is_active).toString()} />
-                      <button
-                        type="submit"
+                      <SubmitButton
                         className="rounded-lg border border-neutral-300 px-2 py-0.5 text-xs hover:bg-neutral-100"
                       >
                         {item.is_active ? 'Desactivar' : 'Activar'}
-                      </button>
+                      </SubmitButton>
                     </form>
                   </div>
                 </div>
@@ -260,12 +255,12 @@ export default async function EvaluationTemplatePage({
                   className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
                 />
               </div>
-              <button
-                type="submit"
+              <SubmitButton
+                pendingLabel="Agregando..."
                 className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100"
               >
                 Agregar ítem
-              </button>
+              </SubmitButton>
             </form>
           </section>
         ))}
@@ -302,12 +297,12 @@ export default async function EvaluationTemplatePage({
             ))}
           </select>
         </div>
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Agregando..."
           className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
         >
           Agregar bloque
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );

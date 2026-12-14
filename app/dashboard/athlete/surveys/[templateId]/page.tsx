@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { submitResponse } from '../actions';
 import { SurveyAnswersView } from '../../AthleteViews';
 import { SEASON_PARAM, currentSeason, resolveSeason, seasonLabel } from '@/lib/seasons';
+import { SubmitButton } from '../../../SubmitButton';
 
 type QuestionRow = {
   id: string;
@@ -167,13 +168,13 @@ export default async function AthleteSurveyPage({
         {activeQuestionList.length === 0 && (
           <p className="text-sm text-neutral-500">Esta encuesta todavía no tiene preguntas.</p>
         )}
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Enviando..."
           disabled={activeQuestionList.length === 0}
           className="w-fit rounded-lg bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:bg-brand-blue-hover disabled:opacity-50"
         >
           Enviar respuestas
-        </button>
+        </SubmitButton>
       </form>
       <Link href={listHref} className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
         ← Volver

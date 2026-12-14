@@ -11,6 +11,7 @@ import { createMatch, updateMatch, deleteMatch } from './actions';
 import { TeamTournamentSelect } from './TeamTournamentSelect';
 import { ForceDeleteMatchButton } from './ForceDeleteMatchButton';
 import { ReopenMatchButton } from '../../scorekeeper/[matchId]/ReopenMatchButton';
+import { SubmitButton } from '../../SubmitButton';
 
 type Tournament = { id: string; name: string };
 type TeamOption = { id: string; name: string };
@@ -199,12 +200,12 @@ export default async function MatchesPage({
               </div>
             </div>
             <div className="flex gap-3">
-              <button
-                type="submit"
+              <SubmitButton
+                pendingLabel="Guardando..."
                 className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
               >
                 Guardar
-              </button>
+              </SubmitButton>
               <a href={BASE_PATH} className="text-sm text-neutral-500 hover:underline">
                 Cancelar
               </a>
@@ -247,9 +248,9 @@ export default async function MatchesPage({
             {m.status === 'programado' && (
               <form action={deleteMatch}>
                 <input type="hidden" name="id" value={m.id} />
-                <button type="submit" className="text-red-600 hover:underline">
+                <SubmitButton pendingLabel="Eliminando..." className="text-red-600 hover:underline">
                   Eliminar
-                </button>
+                </SubmitButton>
               </form>
             )}
           </div>
@@ -411,12 +412,12 @@ export default async function MatchesPage({
               </select>
             </div>
           </div>
-          <button
-            type="submit"
+          <SubmitButton
+            pendingLabel="Creando..."
             className="w-fit rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
           >
             Programar partido
-          </button>
+          </SubmitButton>
         </form>
       )}
     </div>

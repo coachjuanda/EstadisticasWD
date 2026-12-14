@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { createTournament, updateTournament, deleteTournament } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 type League = { id: string; name: string };
 type Division = { id: string; name: string };
@@ -250,12 +251,12 @@ export default async function TournamentsPage({
                   }}
                 />
                 <div className="flex gap-3">
-                  <button
-                    type="submit"
+                  <SubmitButton
+                    pendingLabel="Guardando..."
                     className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
                   >
                     Guardar
-                  </button>
+                  </SubmitButton>
                   <a
                     href="/dashboard/admin/tournaments"
                     className="text-sm text-neutral-500 hover:underline"
@@ -293,9 +294,9 @@ export default async function TournamentsPage({
                 </a>
                 <form action={deleteTournament}>
                   <input type="hidden" name="id" value={t.id} />
-                  <button type="submit" className="text-red-600 hover:underline">
+                  <SubmitButton pendingLabel="Eliminando..." className="text-red-600 hover:underline">
                     Eliminar
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             </div>
@@ -316,13 +317,13 @@ export default async function TournamentsPage({
           divisions={divisionList}
           statDefinitions={statList}
         />
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Creando..."
           disabled={leagueList.length === 0}
           className="mt-4 rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover disabled:opacity-50"
         >
           Crear torneo
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );

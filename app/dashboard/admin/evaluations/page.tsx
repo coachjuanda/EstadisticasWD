@@ -3,6 +3,7 @@ import { getActiveMembership, getPeopleByRole } from '@/lib/auth/activeMembershi
 import { computeDueStatus } from '@/lib/evaluations/dueStatus';
 import { AdminEvaluationsTable, type EvaluationRow } from './AdminEvaluationsTable';
 import { setEvaluationDeadline } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 type ReportRow = {
   id: string;
@@ -96,21 +97,21 @@ export default async function AdminEvaluationsPage({
             defaultValue={evaluationDeadline ?? ''}
             className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
           />
-          <button
-            type="submit"
+          <SubmitButton
+            pendingLabel="Guardando..."
             className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
           >
             Guardar
-          </button>
+          </SubmitButton>
         </form>
         {evaluationDeadline && (
           <form action={setEvaluationDeadline} className="mt-2">
             <p className="text-xs text-neutral-500">
               Fijada: {new Date(`${evaluationDeadline}T00:00:00`).toLocaleDateString('es-CO', { dateStyle: 'long' })}
               {' · '}
-              <button type="submit" className="text-red-600 hover:underline">
+              <SubmitButton pendingLabel="Quitando..." className="text-red-600 hover:underline">
                 Quitar fecha límite
-              </button>
+              </SubmitButton>
             </p>
           </form>
         )}

@@ -5,6 +5,7 @@ import { getActiveMembership } from '@/lib/auth/activeMembership';
 import { startMatch } from './actions';
 import { LiveMatchClient, type PlayerData, type StatDef } from './LiveMatchClient';
 import { ReopenMatchButton } from './ReopenMatchButton';
+import { SubmitButton } from '../../SubmitButton';
 
 export default async function ScorekeeperMatchPage({
   params,
@@ -73,12 +74,12 @@ export default async function ScorekeeperMatchPage({
 
         <form action={startMatch} className="mt-6">
           <input type="hidden" name="match_id" value={matchId} />
-          <button
-            type="submit"
+          <SubmitButton
+            pendingLabel="Iniciando..."
             className="w-full rounded-lg bg-brand-blue px-4 py-3 text-lg font-semibold text-white hover:bg-brand-blue-hover"
           >
             Iniciar partido
-          </button>
+          </SubmitButton>
         </form>
       </div>
     );

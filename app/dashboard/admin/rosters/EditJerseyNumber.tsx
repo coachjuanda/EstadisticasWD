@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { updateRosterPlayerJersey } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 export function EditJerseyNumber({
   id,
@@ -39,9 +40,9 @@ export function EditJerseyNumber({
         autoFocus
         className="w-16 rounded border border-neutral-300 px-1.5 py-0.5 text-sm"
       />
-      <button type="submit" className="text-xs font-semibold text-brand-blue hover:underline">
+      <SubmitButton pendingLabel="Guardando..." className="text-xs font-semibold text-brand-blue hover:underline">
         Guardar
-      </button>
+      </SubmitButton>
       <button
         type="button"
         onClick={() => setEditing(false)}

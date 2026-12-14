@@ -3,6 +3,7 @@ import { getPeopleByRole } from '@/lib/auth/activeMembership';
 import { createRoster, deleteRoster, removeRosterPlayer } from './actions';
 import { AddRosterPlayersForm } from './AddRosterPlayersForm';
 import { EditJerseyNumber } from './EditJerseyNumber';
+import { SubmitButton } from '../../SubmitButton';
 
 type TeamOption = { id: string; name: string; divisions: { name: string } | null };
 type TournamentOption = { id: string; name: string };
@@ -138,9 +139,9 @@ export default async function RostersPage({
                     <form action={removeRosterPlayer} className="inline">
                       <input type="hidden" name="id" value={p.id} />
                       <input type="hidden" name="roster_id" value={rosterId} />
-                      <button type="submit" className="text-red-600 hover:underline">
+                      <SubmitButton pendingLabel="Quitando..." className="text-red-600 hover:underline">
                         Quitar
-                      </button>
+                      </SubmitButton>
                     </form>
                   </td>
                 </tr>
@@ -172,9 +173,9 @@ export default async function RostersPage({
 
         <form action={deleteRoster} className="mt-8">
           <input type="hidden" name="id" value={rosterId} />
-          <button type="submit" className="text-sm text-red-600 hover:underline">
+          <SubmitButton pendingLabel="Eliminando..." className="text-sm text-red-600 hover:underline">
             Eliminar esta nómina completa
-          </button>
+          </SubmitButton>
         </form>
       </div>
     );
@@ -263,13 +264,13 @@ export default async function RostersPage({
             ))}
           </select>
         </div>
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Creando..."
           disabled={teamList.length === 0 || tournamentList.length === 0}
           className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover disabled:opacity-50"
         >
           Crear nómina
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );

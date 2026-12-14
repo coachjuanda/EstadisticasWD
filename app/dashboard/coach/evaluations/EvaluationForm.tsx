@@ -175,9 +175,11 @@ export function EvaluationForm({
       </section>
 
       <SubmitButton
-        label={submitLabel}
+        pendingLabel="Guardando..."
         className="w-fit rounded-lg bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:bg-brand-blue-hover"
-      />
+      >
+        {submitLabel}
+      </SubmitButton>
     </form>
   );
 }

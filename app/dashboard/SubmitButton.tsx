@@ -1,15 +1,24 @@
 'use client';
 
+import type { ComponentProps } from 'react';
 import { useFormStatus } from 'react-dom';
 
-// Botón de envío que se bloquea mientras la server action del formulario está
-// en curso, para que un doble clic no la dispare dos veces.
-export function SubmitButton({ label, className }: { label: string; className: string }) {
+// Reemplazo directo de <button type="submit"> en formularios con server
+// action: se bloquea mientras la acción está en curso, para que un doble clic
+// no la dispare dos veces. Sin pendingLabel (flechas, íconos) conserva su texto.
+export function SubmitButton({
+  pendingLabel,
+  disabled,
+  className = '',
+  children,
+  ...props
+}: Omit<ComponentProps<'button'>, 'type'> & { pendingLabel?: string }) {
   const { pending } = useFormStatus();
+  const dimmed = className.includes('disabled:opacity') ? '' : ' disabled:opacity-50';
 
   return (
-    <button type="submit" disabled={pending} className={`${className} disabled:opacity-50`}>
-      {pending ? 'Guardando...' : label}
+    <button {...props} type="submit" disabled={pending || disabled} className={`${className}${dimmed}`}>
+      {pending && pendingLabel ? pendingLabel : children}
     </button>
   );
 }

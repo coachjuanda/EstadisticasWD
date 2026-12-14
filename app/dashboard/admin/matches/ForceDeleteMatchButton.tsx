@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { forceDeleteMatch } from './actions';
+import { SubmitButton } from '../../SubmitButton';
 
 export function ForceDeleteMatchButton({ matchId, awayTeamName }: { matchId: string; awayTeamName: string }) {
   const [open, setOpen] = useState(false);
@@ -37,13 +38,13 @@ export function ForceDeleteMatchButton({ matchId, awayTeamName }: { matchId: str
         className="rounded border border-neutral-300 px-2 py-1 text-xs"
       />
       <div className="flex gap-2">
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Eliminando..."
           disabled={text !== awayTeamName}
           className="rounded bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40"
         >
           Borrar para siempre
-        </button>
+        </SubmitButton>
         <button
           type="button"
           onClick={() => {

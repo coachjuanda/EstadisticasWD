@@ -7,6 +7,7 @@ import { SendResetEmailButton } from './SendResetEmailButton';
 import { DeleteUserButton } from './DeleteUserButton';
 import { AddRoleButton } from './AddRoleButton';
 import { RoleBadges } from './RoleBadges';
+import { SubmitButton } from '../../SubmitButton';
 
 // Una fila por PERSONA -- roles es TODOS los roles que tiene, no uno solo
 // (antes era "role" singular y una persona con 2+ roles aparecía duplicada,
@@ -178,12 +179,12 @@ export function UsersTable({
                         </select>
                       </div>
                     )}
-                    <button
-                      type="submit"
+                    <SubmitButton
+                      pendingLabel="Guardando..."
                       className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
                     >
                       Guardar
-                    </button>
+                    </SubmitButton>
                     <a href="/dashboard/admin/users" className="text-sm text-neutral-500 hover:underline">
                       Cancelar
                     </a>
@@ -212,12 +213,12 @@ export function UsersTable({
                       {teamOptions.length === 0 && <p className="text-sm text-neutral-500">No hay equipos creados.</p>}
                     </div>
                     <div className="flex gap-3">
-                      <button
-                        type="submit"
+                      <SubmitButton
+                        pendingLabel="Guardando..."
                         className="rounded-lg bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-blue-hover"
                       >
                         Guardar
-                      </button>
+                      </SubmitButton>
                       <a href="/dashboard/admin/users" className="text-sm text-neutral-500 hover:underline">
                         Cancelar
                       </a>
