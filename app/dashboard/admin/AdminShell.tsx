@@ -17,6 +17,7 @@ const NAV_LINKS = [
   { href: '/dashboard/admin/evaluation-template', label: 'Plantilla de evaluación' },
   { href: '/dashboard/admin/training', label: 'Entrenamientos' },
   { href: '/dashboard/admin/surveys', label: 'Encuestas' },
+  { href: '/dashboard/admin/usage', label: 'Uso de la app' },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
