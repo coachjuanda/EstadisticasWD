@@ -2,6 +2,7 @@
 
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip } from 'recharts';
 import type { RadarPoint } from '@/lib/evaluations/radar';
+import { SCALE_MEANINGS, SCALE_VALUES } from '@/lib/evaluations/scale';
 
 const BRAND_BLUE = '#1840f0';
 
@@ -37,6 +38,19 @@ export function EvaluationRadar({ data }: { data: RadarPoint[] }) {
             <Tooltip content={<RadarTooltip />} />
           </RadarChart>
         </ResponsiveContainer>
+      </div>
+      <div className="mt-3 border-t border-neutral-100 pt-3">
+        <h3 className="text-xs font-semibold text-neutral-600">¿Qué significa cada número?</h3>
+        <ul className="mt-2 grid gap-1.5 sm:grid-cols-5">
+          {SCALE_VALUES.map((n) => (
+            <li key={n} className="flex items-center gap-2 text-xs text-neutral-600 sm:flex-col sm:items-start sm:gap-1">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-blue/10 font-semibold tabular-nums text-brand-blue">
+                {n}
+              </span>
+              <span>{SCALE_MEANINGS[n]}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

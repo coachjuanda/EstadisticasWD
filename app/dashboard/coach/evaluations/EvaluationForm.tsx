@@ -1,15 +1,8 @@
 import { SubmitButton } from '../../SubmitButton';
+import { SCALE_MEANINGS, SCALE_VALUES } from '@/lib/evaluations/scale';
 
 type Item = { id: string; key: string; label: string; sort_order: number };
 type Block = { id: string; key: string; label: string; sort_order: number; items: Item[] };
-
-const SCALE_LABELS: Record<number, string> = {
-  1: '1 · No lo ha aprendido',
-  2: '2 · En proceso de aprendizaje',
-  3: '3 · Aprendido',
-  4: '4 · Lo controla conscientemente',
-  5: '5 · Lo maneja al 100%',
-};
 
 const QUADRANTS: { key: string; label: string }[] = [
   { key: 'fortalezas', label: 'Fortalezas' },
@@ -94,9 +87,9 @@ export function EvaluationForm({
                   <option value="" disabled>
                     Elige...
                   </option>
-                  {[1, 2, 3, 4, 5].map((n) => (
+                  {SCALE_VALUES.map((n) => (
                     <option key={n} value={n}>
-                      {SCALE_LABELS[n]}
+                      {`${n} · ${SCALE_MEANINGS[n]}`}
                     </option>
                   ))}
                 </select>
