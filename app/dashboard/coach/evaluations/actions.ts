@@ -45,7 +45,7 @@ export async function createEvaluation(formData: FormData) {
     redirect(`${BASE_PATH}?error=${encodeURIComponent(reportError.message)}`);
   }
 
-  const { scores, blockNotes, dofa, goalieDofa } = parseEvaluationForm(formData.entries());
+  const { scores, blockNotes, dofa } = parseEvaluationForm(formData.entries());
 
   const { error: scoresError } = await supabase
     .from('evaluation_scores')
@@ -63,19 +63,10 @@ export async function createEvaluation(formData: FormData) {
 
   if (dofa.length > 0) {
     const { error: dofaError } = await supabase
-      .from('evaluation_dofa')
-      .insert(dofa.map((d) => ({ report_id: report.id, quadrant: d.quadrant, subarea: d.subarea, notes: d.notes })));
+      .from('evaluation_goalie_dofa')
+      .insert(dofa.map((d) => ({ report_id: report.id, item: d.item, notes: d.notes })));
     if (dofaError) {
       redirect(`${BASE_PATH}?error=${encodeURIComponent(dofaError.message)}`);
-    }
-  }
-
-  if (goalieDofa.length > 0) {
-    const { error: goalieDofaError } = await supabase
-      .from('evaluation_goalie_dofa')
-      .insert(goalieDofa.map((d) => ({ report_id: report.id, item: d.item, notes: d.notes })));
-    if (goalieDofaError) {
-      redirect(`${BASE_PATH}?error=${encodeURIComponent(goalieDofaError.message)}`);
     }
   }
 
@@ -91,7 +82,7 @@ export async function updateEvaluation(formData: FormData) {
     redirect(`${BASE_PATH}?error=${encodeURIComponent('Falta el reporte.')}`);
   }
 
-  const { scores, blockNotes, dofa, goalieDofa } = parseEvaluationForm(formData.entries());
+  const { scores, blockNotes, dofa } = parseEvaluationForm(formData.entries());
 
   await supabase.from('evaluation_scores').delete().eq('report_id', report_id);
   const { error: scoresError } = await supabase
@@ -109,23 +100,13 @@ export async function updateEvaluation(formData: FormData) {
     redirect(`${BASE_PATH}?error=${encodeURIComponent(notesError.message)}`);
   }
 
-  await supabase.from('evaluation_dofa').delete().eq('report_id', report_id);
+  await supabase.from('evaluation_goalie_dofa').delete().eq('report_id', report_id);
   if (dofa.length > 0) {
     const { error: dofaError } = await supabase
-      .from('evaluation_dofa')
-      .insert(dofa.map((d) => ({ report_id, quadrant: d.quadrant, subarea: d.subarea, notes: d.notes })));
+      .from('evaluation_goalie_dofa')
+      .insert(dofa.map((d) => ({ report_id, item: d.item, notes: d.notes })));
     if (dofaError) {
       redirect(`${BASE_PATH}?error=${encodeURIComponent(dofaError.message)}`);
-    }
-  }
-
-  await supabase.from('evaluation_goalie_dofa').delete().eq('report_id', report_id);
-  if (goalieDofa.length > 0) {
-    const { error: goalieDofaError } = await supabase
-      .from('evaluation_goalie_dofa')
-      .insert(goalieDofa.map((d) => ({ report_id, item: d.item, notes: d.notes })));
-    if (goalieDofaError) {
-      redirect(`${BASE_PATH}?error=${encodeURIComponent(goalieDofaError.message)}`);
     }
   }
 

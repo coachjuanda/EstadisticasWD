@@ -1,33 +1,9 @@
 import { SubmitButton } from '../../SubmitButton';
 import { SCALE_MEANINGS, SCALE_VALUES } from '@/lib/evaluations/scale';
+import { DOFA_ITEMS, dofaTitle } from '@/lib/evaluations/dofa';
 
 type Item = { id: string; key: string; label: string; sort_order: number };
 type Block = { id: string; key: string; label: string; sort_order: number; items: Item[] };
-
-const QUADRANTS: { key: string; label: string }[] = [
-  { key: 'fortalezas', label: 'Fortalezas' },
-  { key: 'oportunidades', label: 'Oportunidades' },
-  { key: 'debilidades', label: 'Debilidades' },
-  { key: 'amenazas', label: 'Amenazas' },
-];
-
-const SUBAREAS: { key: string; label: string }[] = [
-  { key: 'defensivo', label: 'Defensivo' },
-  { key: 'ofensivo', label: 'Ofensivo' },
-  { key: 'general', label: 'General' },
-  { key: 'trabajo_equipo', label: 'Trabajo en equipo' },
-  { key: 'comunicacion', label: 'Comunicación' },
-  { key: 'autoconfianza', label: 'Autoconfianza' },
-];
-
-// DOFA de portero: 4 ítems de texto libre en vez de la estructura de
-// cuadrante × sub-área del jugador de campo.
-const GOALIE_DOFA_ITEMS: { key: string; label: string }[] = [
-  { key: 'oportunidades_mejora', label: 'Oportunidades de mejora' },
-  { key: 'fortalezas', label: 'Fortalezas' },
-  { key: 'aprendizajes', label: 'Aprendizajes' },
-  { key: 'metas', label: 'Metas' },
-];
 
 export function EvaluationForm({
   action,
@@ -38,7 +14,6 @@ export function EvaluationForm({
   existingScores,
   existingBlockNotes,
   existingDofa,
-  existingGoalieDofa,
   submitLabel,
 }: {
   action: (formData: FormData) => void;
@@ -49,7 +24,6 @@ export function EvaluationForm({
   existingScores?: Record<string, number>;
   existingBlockNotes?: Record<string, string>;
   existingDofa?: Record<string, string>;
-  existingGoalieDofa?: Record<string, string>;
   submitLabel: string;
 }) {
   return (
@@ -114,57 +88,28 @@ export function EvaluationForm({
         </section>
       ))}
 
-      {/* Un solo DOFA por evaluación (antes había uno por deporte). */}
+      {/* DOFA: 4 campos de texto, iguales para porteros y jugadores de campo. */}
       <section className="rounded-xl border border-neutral-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-neutral-700">DOFA</h2>
-        {isGoalie ? (
-          <div className="mt-3 flex flex-col gap-3">
-            {GOALIE_DOFA_ITEMS.map((item) => {
-              const name = `dofa_portero_${item.key}`;
-              return (
-                <div key={item.key} className="flex flex-col gap-1">
-                  <label htmlFor={name} className="text-sm font-medium text-neutral-800">
-                    {item.label}
-                  </label>
-                  <textarea
-                    id={name}
-                    name={name}
-                    rows={2}
-                    defaultValue={existingGoalieDofa?.[item.key] ?? ''}
-                    className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-                  />
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {QUADRANTS.map((q) => (
-              <div key={q.key}>
-                <p className="text-sm font-medium text-neutral-800">{q.label}</p>
-                <div className="mt-2 flex flex-col gap-2">
-                  {SUBAREAS.map((s) => {
-                    const name = `dofa_${q.key}_${s.key}`;
-                    return (
-                      <div key={s.key} className="flex flex-col gap-1">
-                        <label htmlFor={name} className="text-xs text-neutral-500">
-                          {s.label}
-                        </label>
-                        <textarea
-                          id={name}
-                          name={name}
-                          rows={2}
-                          defaultValue={existingDofa?.[`${q.key}_${s.key}`] ?? ''}
-                          className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+        <h2 className="text-sm font-semibold text-neutral-700">{dofaTitle(isGoalie)}</h2>
+        <div className="mt-3 flex flex-col gap-3">
+          {DOFA_ITEMS.map((item) => {
+            const name = `dofa_${item.key}`;
+            return (
+              <div key={item.key} className="flex flex-col gap-1">
+                <label htmlFor={name} className="text-sm font-medium text-neutral-800">
+                  {item.label}
+                </label>
+                <textarea
+                  id={name}
+                  name={name}
+                  rows={3}
+                  defaultValue={existingDofa?.[item.key] ?? ''}
+                  className="rounded-lg border border-neutral-300 px-2 py-1 text-sm"
+                />
               </div>
-            ))}
-          </div>
-        )}
+            );
+          })}
+        </div>
       </section>
 
       <SubmitButton

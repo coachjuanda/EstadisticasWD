@@ -36,7 +36,7 @@ export default async function EditEvaluationPage({
   const position = report.athlete_profiles?.position ?? 'jugador_de_campo';
   const isGoalie = position === 'portero';
 
-  const [{ data: blocksData }, { data: itemsData }, { data: scoresData }, { data: notesData }, { data: dofaData }, { data: goalieDofaData }] =
+  const [{ data: blocksData }, { data: itemsData }, { data: scoresData }, { data: notesData }, { data: dofaData }] =
     await Promise.all([
       supabase
         .from('evaluation_blocks')
@@ -52,7 +52,6 @@ export default async function EditEvaluationPage({
         .returns<ItemRow[]>(),
       supabase.from('evaluation_scores').select('item_id, score').eq('report_id', reportId),
       supabase.from('evaluation_block_notes').select('block_id, notes').eq('report_id', reportId),
-      supabase.from('evaluation_dofa').select('quadrant, subarea, notes').eq('report_id', reportId),
       supabase.from('evaluation_goalie_dofa').select('item, notes').eq('report_id', reportId),
     ]);
 
@@ -65,12 +64,7 @@ export default async function EditEvaluationPage({
 
   const existingScores = Object.fromEntries((scoresData ?? []).map((s) => [s.item_id, s.score]));
   const existingBlockNotes = Object.fromEntries((notesData ?? []).map((n) => [n.block_id, n.notes ?? '']));
-  const existingDofa = Object.fromEntries(
-    (dofaData ?? []).map((d) => [`${d.quadrant}_${d.subarea}`, d.notes ?? ''])
-  );
-  const existingGoalieDofa = Object.fromEntries(
-    (goalieDofaData ?? []).map((d) => [d.item, d.notes ?? ''])
-  );
+  const existingDofa = Object.fromEntries((dofaData ?? []).map((d) => [d.item, d.notes ?? '']));
 
   return (
     <div className="mx-auto max-w-3xl p-6">
@@ -86,7 +80,6 @@ export default async function EditEvaluationPage({
         existingScores={existingScores}
         existingBlockNotes={existingBlockNotes}
         existingDofa={existingDofa}
-        existingGoalieDofa={existingGoalieDofa}
         submitLabel="Guardar cambios"
       />
       <Link href="/dashboard" className="mt-8 inline-block text-sm text-neutral-500 hover:underline">
